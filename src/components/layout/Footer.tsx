@@ -49,7 +49,7 @@ export function Footer({
               </li>
               <li>
                 <button onClick={onOpenAuth} className="hover:text-[#282622] transition-colors">
-                  Sign In with Mobile OTP
+                  Sign In / Create Account
                 </button>
               </li>
             </ul>

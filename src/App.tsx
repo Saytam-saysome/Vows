@@ -39,6 +39,12 @@ export default function App() {
     }
     return undefined;
   });
+  const [pendingAdminInviteToken, setPendingAdminInviteToken] = useState<string | undefined>(() => {
+    if (typeof window !== 'undefined') {
+      return new URLSearchParams(window.location.search).get('admin_invite') || undefined;
+    }
+    return undefined;
+  });
   const [isGuestPreviewFromAdmin, setIsGuestPreviewFromAdmin] = useState(false);
 
   // Modals
@@ -50,14 +56,30 @@ export default function App() {
     weddingStorage.initialize();
 
     const handleStorageChange = () => {
-      setCurrentUser(weddingStorage.getCurrentUser());
+      const user = weddingStorage.getCurrentUser();
+      setCurrentUser(user);
       setActiveWeddingId(weddingStorage.getActiveWeddingId());
+
+      if (user) {
+        setCurrentView(prev => {
+          if (prev === 'entry') {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('invite') || params.get('event')) return 'guest';
+            return 'couple';
+          }
+          return prev;
+        });
+      } else {
+        setCurrentView(prev => (prev === 'couple' || prev === 'admin' ? 'entry' : prev));
+      }
     };
 
     const handlePopState = () => {
       const params = new URLSearchParams(window.location.search);
       const invite = params.get('invite') || undefined;
       const event = params.get('event') || undefined;
+      const adminInv = params.get('admin_invite') || undefined;
+      setPendingAdminInviteToken(adminInv);
       if (invite || event) {
         setGuestToken(invite);
         setGuestEventId(event);
@@ -78,9 +100,29 @@ export default function App() {
     };
   }, []);
 
+  // Automatically accept admin invitation link once authenticated
+  useEffect(() => {
+    if (!currentUser || !pendingAdminInviteToken) return;
+    const token = pendingAdminInviteToken;
+    setPendingAdminInviteToken(undefined);
+
+    weddingStorage
+      .acceptAdminInvitation(token)
+      .then(wId => {
+        weddingStorage.setActiveWeddingId(wId);
+        setActiveWeddingId(wId);
+        setCurrentView('admin');
+        window.history.replaceState({}, '', '/');
+      })
+      .catch(err => {
+        console.error('Admin invitation acceptance failed:', err);
+      });
+  }, [currentUser?.id, pendingAdminInviteToken]);
+
   const handleAuthSuccess = (target: 'couple' | 'admin' | 'guest', token?: string) => {
     const user = weddingStorage.getCurrentUser();
     setCurrentUser(user);
+    setActiveWeddingId(weddingStorage.getActiveWeddingId());
     if (target === 'guest' && token) {
       setGuestToken(token);
       setGuestEventId(undefined);
@@ -195,7 +237,14 @@ export default function App() {
                   setIsAuthOpen(true);
                 }
               }}
-              onOpenGuestPreview={() => handleOpenGuestPortal('vows_sharma_7721', undefined, false)}
+              onOpenGuestPreview={() => {
+                const guests = activeWeddingId ? weddingStorage.getGuestParties(activeWeddingId) : [];
+                if (currentUser && guests.length > 0) {
+                  handleOpenGuestPortal(guests[0].invitationToken, undefined, true);
+                } else {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+              }}
               sampleWedding={weddingStorage.getWeddingById(activeWeddingId)}
             />
           </>

@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { X, Database, Check, Copy, Shield, Server, FileText } from 'lucide-react';
-import { weddingStorage } from '../../services/storage';
+import { useState, useEffect } from 'react';
+import { X, Database, Check, Copy, Shield, Server, AlertCircle } from 'lucide-react';
+import { weddingStorage, ServerHealthStatus } from '../../services/storage';
 import { isSupabaseConfigured } from '../../lib/supabase';
 
 interface SupabaseInfoModalProps {
@@ -10,22 +10,30 @@ interface SupabaseInfoModalProps {
 
 export function SupabaseInfoModal({ isOpen, onClose }: SupabaseInfoModalProps) {
   const [copied, setCopied] = useState(false);
+  const [health, setHealth] = useState<ServerHealthStatus | null>(null);
   const activeWedding = weddingStorage.getWeddingById(weddingStorage.getActiveWeddingId());
   const stats = activeWedding ? weddingStorage.getWeddingStats(activeWedding.id) : null;
 
+  useEffect(() => {
+    if (isOpen) {
+      weddingStorage.checkHealth().then(setHealth);
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
-  const sqlSchema = `-- Run /supabase/schema.sql in your Supabase SQL Editor
--- Includes 12 relational tables, indexes, RLS policies, and Realtime publications:
--- profiles, weddings, wedding_members, events, event_sections,
+  const sqlNote = `-- Run /supabase/schema.sql (fresh DB) or /supabase/migration_email_auth_rls.sql (existing DB) in your Supabase SQL Editor
+-- Connected Tables: profiles, weddings, wedding_members, events, event_sections,
 -- announcements, guest_parties, guest_invitations, event_guest_access,
 -- event_rsvps, rsvp_attendees, activity_logs`;
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(sqlSchema);
+    navigator.clipboard.writeText(sqlNote);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
+
+  const isFullyConnected = Boolean(isSupabaseConfigured && health?.databaseConnected);
 
   return (
     <div className="fixed inset-0 z-50 bg-[#282622]/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -38,10 +46,10 @@ export function SupabaseInfoModal({ isOpen, onClose }: SupabaseInfoModalProps) {
             </div>
             <div>
               <h3 className="font-serif text-xl text-[#282622] font-semibold">
-                Supabase & Database Persistence
+                Supabase PostgreSQL & Auth Status
               </h3>
               <p className="text-xs text-[#81796D]">
-                PostgreSQL relational schema, Auth OTP, and persistent server storage
+                12-table PostgreSQL relational database, Email/Password Auth, and Realtime sync
               </p>
             </div>
           </div>
@@ -58,17 +66,24 @@ export function SupabaseInfoModal({ isOpen, onClose }: SupabaseInfoModalProps) {
         <div className="p-6 overflow-y-auto space-y-6 text-sm">
           {/* Status Banner */}
           <div className="p-4 rounded-xl border border-[#E8E1D5] bg-[#F2EDE3]/50 flex items-start gap-3">
-            <Server className="w-5 h-5 text-[#83977B] shrink-0 mt-0.5" />
+            {isFullyConnected ? (
+              <Server className="w-5 h-5 text-[#83977B] shrink-0 mt-0.5" />
+            ) : (
+              <AlertCircle className="w-5 h-5 text-[#B69A69] shrink-0 mt-0.5" />
+            )}
             <div className="space-y-1">
               <h4 className="text-xs font-semibold text-[#282622] uppercase tracking-wider">
-                {isSupabaseConfigured
-                  ? 'Connected: Supabase Cloud (PostgreSQL + Phone Auth + Realtime)'
-                  : 'Active Storage: Server-Backed Persistence + Supabase SDK Ready'}
+                {isFullyConnected
+                  ? 'Connected: Supabase PostgreSQL + Email Auth + Realtime'
+                  : health?.serviceRoleConfigured === false
+                  ? 'Server Key Needed: Set SUPABASE_SERVICE_ROLE_KEY'
+                  : 'Checking Supabase Connection'}
               </h4>
               <p className="text-xs text-[#81796D] leading-relaxed">
-                {isSupabaseConfigured
-                  ? 'Your environment is actively connected to Supabase. Phone OTPs, weddings, guest tokens, and RSVPs sync directly with PostgreSQL.'
-                  : 'All weddings, events, announcements, guest links, and RSVPs are persisted server-side via /api/state so invitation links work across sessions. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your environment to switch seamlessly to your Supabase project.'}
+                {isFullyConnected
+                  ? 'All weddings, events, announcements, guest invitations, and RSVPs are persisted directly in your Supabase PostgreSQL database.'
+                  : health?.error ||
+                    'Ensure VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, and server-side SUPABASE_SERVICE_ROLE_KEY are configured in .env.local.'}
               </p>
             </div>
           </div>
@@ -78,19 +93,27 @@ export function SupabaseInfoModal({ isOpen, onClose }: SupabaseInfoModalProps) {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="p-3 bg-white rounded-xl border border-[#E8E1D5]">
                 <p className="text-[10px] text-[#81796D] uppercase tracking-wider">Active Wedding</p>
-                <p className="text-xs font-semibold text-[#282622] truncate mt-0.5">{activeWedding.brideName} & {activeWedding.groomName}</p>
+                <p className="text-xs font-semibold text-[#282622] truncate mt-0.5">
+                  {activeWedding.brideName} & {activeWedding.groomName}
+                </p>
               </div>
               <div className="p-3 bg-white rounded-xl border border-[#E8E1D5]">
                 <p className="text-[10px] text-[#81796D] uppercase tracking-wider">Events Configured</p>
-                <p className="text-xs font-semibold text-[#282622] tabular-nums mt-0.5">{stats.eventsCount} Functions</p>
+                <p className="text-xs font-semibold text-[#282622] tabular-nums mt-0.5">
+                  {stats.eventsCount} Functions
+                </p>
               </div>
               <div className="p-3 bg-white rounded-xl border border-[#E8E1D5]">
                 <p className="text-[10px] text-[#81796D] uppercase tracking-wider">Guest Households</p>
-                <p className="text-xs font-semibold text-[#282622] tabular-nums mt-0.5">{stats.totalGuestHouseholds} Parties</p>
+                <p className="text-xs font-semibold text-[#282622] tabular-nums mt-0.5">
+                  {stats.totalGuestHouseholds} Parties
+                </p>
               </div>
               <div className="p-3 bg-white rounded-xl border border-[#E8E1D5]">
                 <p className="text-[10px] text-[#81796D] uppercase tracking-wider">Confirmed Attendees</p>
-                <p className="text-xs font-semibold text-[#83977B] tabular-nums mt-0.5">{stats.totalConfirmedAttendees} Guests</p>
+                <p className="text-xs font-semibold text-[#83977B] tabular-nums mt-0.5">
+                  {stats.totalConfirmedAttendees} Guests
+                </p>
               </div>
             </div>
           )}
@@ -100,7 +123,7 @@ export function SupabaseInfoModal({ isOpen, onClose }: SupabaseInfoModalProps) {
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-semibold text-[#282622] uppercase tracking-wider flex items-center gap-1.5">
                 <Shield className="w-3.5 h-3.5 text-[#B69A69]" />
-                Connect Your Supabase Project
+                Required Environment & Schema
               </h4>
               <button
                 type="button"
@@ -112,9 +135,15 @@ export function SupabaseInfoModal({ isOpen, onClose }: SupabaseInfoModalProps) {
               </button>
             </div>
             <ol className="list-decimal list-inside text-xs text-[#81796D] space-y-1.5 leading-relaxed pl-1">
-              <li>Create a project in Supabase and run <code className="bg-white px-1 py-0.5 rounded border border-[#E8E1D5] text-[#282622]">/supabase/schema.sql</code> in the SQL Editor.</li>
-              <li>Enable Phone Authentication under Authentication &rarr; Providers (Twilio / MessageBird).</li>
-              <li>Set <code className="bg-white px-1 py-0.5 rounded border border-[#E8E1D5] text-[#282622]">VITE_SUPABASE_URL</code> and <code className="bg-white px-1 py-0.5 rounded border border-[#E8E1D5] text-[#282622]">VITE_SUPABASE_ANON_KEY</code> in your environment secrets.</li>
+              <li>
+                Run <code className="bg-white px-1 py-0.5 rounded border border-[#E8E1D5] text-[#282622]">/supabase/migration_email_auth_rls.sql</code> (or <code className="bg-white px-1 py-0.5 rounded border border-[#E8E1D5] text-[#282622]">/supabase/schema.sql</code> on a fresh project) in Supabase SQL Editor.
+              </li>
+              <li>Enable Email provider under Supabase Authentication &rarr; Providers.</li>
+              <li>
+                Set <code className="bg-white px-1 py-0.5 rounded border border-[#E8E1D5] text-[#282622]">VITE_SUPABASE_URL</code>,{' '}
+                <code className="bg-white px-1 py-0.5 rounded border border-[#E8E1D5] text-[#282622]">VITE_SUPABASE_ANON_KEY</code>, and server-only{' '}
+                <code className="bg-white px-1 py-0.5 rounded border border-[#E8E1D5] text-[#282622]">SUPABASE_SERVICE_ROLE_KEY</code> in <code className="bg-white px-1 py-0.5 rounded border border-[#E8E1D5] text-[#282622]">.env.local</code>.
+              </li>
             </ol>
           </div>
         </div>

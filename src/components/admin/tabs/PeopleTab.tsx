@@ -37,8 +37,11 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
   const [isInvitingAdmin, setIsInvitingAdmin] = useState(false);
   const [adminName, setAdminName] = useState('');
   const [adminPhone, setAdminPhone] = useState('');
+  const [adminEmail, setAdminEmail] = useState('');
   const [adminRole, setAdminRole] = useState<UserRole>('admin');
   const [adminSide, setAdminSide] = useState<FamilySide>('bride');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const [isAddingGuest, setIsAddingGuest] = useState(false);
   const [editingGuest, setEditingGuest] = useState<GuestParty | null>(null);
@@ -52,66 +55,90 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
   const [inspectingGuest, setInspectingGuest] = useState<GuestParty | null>(null);
 
   // Invite Admin handler
-  const handleInviteAdmin = () => {
-    if (!adminName.trim() || !adminPhone.trim()) return;
-    weddingStorage.addMember({
-      weddingId: wedding.id,
-      userId: `usr_${Date.now()}`,
-      name: adminName.trim(),
-      phone: adminPhone.trim(),
-      role: adminRole,
-      side: adminSide,
-      status: 'active',
-      invitedAt: new Date().toISOString(),
-      joinedAt: new Date().toISOString(),
-    });
-    setAdminName('');
-    setAdminPhone('');
-    setIsInvitingAdmin(false);
+  const handleInviteAdmin = async () => {
+    if (!adminName.trim() || (!adminPhone.trim() && !adminEmail.trim()) || isSubmitting) return;
+    setIsSubmitting(true);
+    setActionError(null);
+    try {
+      await weddingStorage.addMember({
+        weddingId: wedding.id,
+        name: adminName.trim(),
+        phone: adminPhone.trim(),
+        email: adminEmail.trim() || undefined,
+        role: adminRole,
+        side: adminSide,
+      });
+      setAdminName('');
+      setAdminPhone('');
+      setAdminEmail('');
+      setIsInvitingAdmin(false);
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to add family administrator.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // Change admin role
-  const handleChangeRole = (memberId: string, currentRole: UserRole) => {
+  const handleChangeRole = async (memberId: string, currentRole: UserRole) => {
     const nextRole: UserRole = currentRole === 'owner' ? 'admin' : currentRole === 'admin' ? 'event_manager' : 'owner';
-    weddingStorage.updateMemberRole(memberId, nextRole);
+    setActionError(null);
+    try {
+      await weddingStorage.updateMemberRole(memberId, nextRole);
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to update administrator role.');
+    }
   };
 
-  const handleRemoveMember = (memberId: string) => {
-    weddingStorage.removeMember(memberId);
-    setConfirmDeleteMemberId(null);
+  const handleRemoveMember = async (memberId: string) => {
+    setActionError(null);
+    try {
+      await weddingStorage.removeMember(memberId);
+      setConfirmDeleteMemberId(null);
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to remove administrator.');
+    }
   };
 
   // Add / Edit Guest handler
-  const handleSaveGuest = () => {
-    if (!guestName.trim() || !guestPhone.trim()) return;
+  const handleSaveGuest = async () => {
+    if (!guestName.trim() || !guestPhone.trim() || isSubmitting) return;
+    setIsSubmitting(true);
+    setActionError(null);
 
-    if (editingGuest) {
-      weddingStorage.updateGuestParty(editingGuest.id, {
-        primaryName: guestName.trim(),
-        phone: guestPhone.trim(),
-        maxAttendees,
-        notes: guestNotes.trim(),
-        invitedEventIds: selectedEventIds,
-      });
-      setEditingGuest(null);
-    } else {
-      weddingStorage.addGuestParty({
-        weddingId: wedding.id,
-        primaryName: guestName.trim(),
-        phone: guestPhone.trim(),
-        maxAttendees,
-        notes: guestNotes.trim(),
-        inviteStatus: 'created',
-        invitedEventIds: selectedEventIds,
-      });
+    try {
+      if (editingGuest) {
+        await weddingStorage.updateGuestParty(editingGuest.id, {
+          primaryName: guestName.trim(),
+          phone: guestPhone.trim(),
+          maxAttendees,
+          notes: guestNotes.trim(),
+          invitedEventIds: selectedEventIds,
+        });
+        setEditingGuest(null);
+      } else {
+        await weddingStorage.addGuestParty({
+          weddingId: wedding.id,
+          primaryName: guestName.trim(),
+          phone: guestPhone.trim(),
+          maxAttendees,
+          notes: guestNotes.trim(),
+          inviteStatus: 'created',
+          invitedEventIds: selectedEventIds,
+        });
+      }
+
+      setIsAddingGuest(false);
+      setGuestName('');
+      setGuestPhone('');
+      setMaxAttendees(2);
+      setGuestNotes('');
+      setSelectedEventIds(events.map(e => e.id));
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to save guest household.');
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setIsAddingGuest(false);
-    setGuestName('');
-    setGuestPhone('');
-    setMaxAttendees(2);
-    setGuestNotes('');
-    setSelectedEventIds(events.map(e => e.id));
   };
 
   const handleStartEditGuest = (g: GuestParty) => {
@@ -124,9 +151,14 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
     setIsAddingGuest(true);
   };
 
-  const handleDeleteGuest = (gId: string) => {
-    weddingStorage.removeGuestParty(gId);
-    setConfirmDeleteGuestId(null);
+  const handleDeleteGuest = async (gId: string) => {
+    setActionError(null);
+    try {
+      await weddingStorage.removeGuestParty(gId);
+      setConfirmDeleteGuestId(null);
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to delete guest household.');
+    }
   };
 
   const handleCopyGuestLink = (g: GuestParty) => {
@@ -139,7 +171,8 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
   // Filtered lists
   const filteredAdmins = members.filter(m =>
     m.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    m.phone.includes(searchQuery)
+    m.phone.includes(searchQuery) ||
+    (m.email || '').toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const filteredGuests = guests.filter(g => {
@@ -192,6 +225,15 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
           </button>
         </div>
       </div>
+
+      {actionError && (
+        <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center justify-between gap-2">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError(null)} className="font-medium underline">
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* SEARCH & FILTERS BAR */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -365,9 +407,10 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
                 <button
                   type="button"
                   onClick={handleSaveGuest}
-                  className="px-5 py-2 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium"
+                  disabled={isSubmitting}
+                  className="px-5 py-2 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] disabled:opacity-60 rounded-xl text-xs font-medium"
                 >
-                  {editingGuest ? 'Update Household' : 'Save & Generate Invite Link'}
+                  {isSubmitting ? 'Saving...' : editingGuest ? 'Update Household' : 'Save & Generate Invite Link'}
                 </button>
               </div>
             </div>
@@ -534,7 +577,7 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
                 <span className="text-xs text-[#81796D]">Privileged Access</span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs">
                 <div>
                   <label className="block font-medium text-[#81796D] mb-1">Full Name *</label>
                   <input
@@ -544,6 +587,17 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
                     placeholder="e.g. Suresh Kapoor"
                     className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
                     autoFocus
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-[#81796D] mb-1">Email Address</label>
+                  <input
+                    type="email"
+                    value={adminEmail}
+                    onChange={e => setAdminEmail(e.target.value)}
+                    placeholder="admin@family.com"
+                    className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
                   />
                 </div>
 
@@ -596,9 +650,10 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
                 <button
                   type="button"
                   onClick={handleInviteAdmin}
-                  className="px-5 py-2 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium"
+                  disabled={isSubmitting}
+                  className="px-5 py-2 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] disabled:opacity-60 rounded-xl text-xs font-medium"
                 >
-                  Add Administrator
+                  {isSubmitting ? 'Adding...' : 'Add Administrator'}
                 </button>
               </div>
             </div>
@@ -627,7 +682,8 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
                           <p className="font-serif text-sm font-semibold">{admin.name}</p>
                         </td>
                         <td className="py-3.5 px-4 text-[#81796D] font-mono tabular-nums">
-                          {admin.phone}
+                          <div>{admin.phone || '-'}</div>
+                          {admin.email && <div className="text-[10px] font-sans text-[#81796D]">{admin.email}</div>}
                         </td>
                         <td className="py-3.5 px-4">
                           <span

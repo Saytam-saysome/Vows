@@ -1,162 +1,122 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
+  Mail,
+  Lock,
   Phone,
   ArrowRight,
   ShieldCheck,
-  CheckCircle2,
   AlertCircle,
   User,
   Calendar,
   Users,
   UtensilsCrossed,
-  Sparkles,
-  Link2
+  Link2,
+  CheckCircle2,
 } from 'lucide-react';
 import { weddingStorage } from '../../services/storage';
-import { isSupabaseConfigured, sendSupabasePhoneOtp, verifySupabasePhoneOtp } from '../../lib/supabase';
+import { isSupabaseConfigured, signInWithEmail, signUpWithEmail } from '../../lib/supabase';
 
 interface LoginPageProps {
   onLoginSuccess: (target: 'couple' | 'admin' | 'guest', guestToken?: string) => void;
   onExploreFeatures: () => void;
 }
 
-const COUNTRY_CODES = [
-  { code: '+91', country: 'India', flag: '🇮🇳' },
-  { code: '+1', country: 'USA/Canada', flag: '🇺🇸' },
-  { code: '+44', country: 'UK', flag: '🇬🇧' },
-  { code: '+971', country: 'UAE', flag: '🇦🇪' },
-  { code: '+65', country: 'Singapore', flag: '🇸🇬' },
-  { code: '+61', country: 'Australia', flag: '🇦🇺' },
-];
-
 export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps) {
   const [authMode, setAuthMode] = useState<'planner' | 'invite'>('planner');
-  const [step, setStep] = useState<'phone' | 'otp'>('phone');
+  const [plannerTab, setPlannerTab] = useState<'signin' | 'signup'>('signin');
 
   const [fullName, setFullName] = useState('');
   const [roleIntent, setRoleIntent] = useState<'bride' | 'groom' | 'family'>('bride');
-  const [countryCode, setCountryCode] = useState('+91');
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [otp, setOtp] = useState(['', '', '', '', '', '']);
-  const [countdown, setCountdown] = useState(30);
-  const [canResend, setCanResend] = useState(false);
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
 
   // Guest invite code mode
   const [inviteCode, setInviteCode] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    if (step === 'otp' && countdown > 0) {
-      timer = setTimeout(() => setCountdown(c => c - 1), 1000);
-    } else if (countdown === 0) {
-      setCanResend(true);
-    }
-    return () => clearTimeout(timer);
-  }, [step, countdown]);
-
-  const handleSendOtp = async () => {
-    const cleanNum = phoneNumber.replace(/\D/g, '');
-    if (cleanNum.length < 8) {
-      setError('Please enter a valid 10-digit mobile number.');
-      return;
-    }
-    if (!fullName.trim()) {
-      setError('Please enter your name so we can personalize your wedding workspace.');
+  const handleSignIn = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!email.trim() || !password) {
+      setError('Please enter your email address and password.');
       return;
     }
 
     setError(null);
+    setInfoMessage(null);
     setLoading(true);
 
-    const fullPhone = `${countryCode}${cleanNum}`;
-
-    if (isSupabaseConfigured) {
-      const { error: sbError } = await sendSupabasePhoneOtp(fullPhone);
-      setLoading(false);
-      if (sbError) {
-        setError(sbError.message || 'Unable to send OTP via Supabase.');
-        return;
-      }
-      setStep('otp');
-      setCountdown(30);
-      setCanResend(false);
-      return;
-    }
-
-    // Staging / Preview mode when Supabase SMS credentials are not configured
-    setTimeout(() => {
-      setLoading(false);
-      setStep('otp');
-      setCountdown(30);
-      setCanResend(false);
-      setOtp(['1', '2', '3', '4', '5', '6']);
-    }, 450);
-  };
-
-  const handleVerifyOtp = async () => {
-    const code = otp.join('');
-    if (code.length < 6) {
-      setError('Please enter the full 6-digit OTP.');
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-
-    const cleanNum = phoneNumber.replace(/\D/g, '');
-    const fullPhone = `${countryCode} ${phoneNumber.trim()}`;
-
-    if (isSupabaseConfigured) {
-      const { data, error: sbError } = await verifySupabasePhoneOtp(`${countryCode}${cleanNum}`, code);
-      if (sbError) {
+    try {
+      const { data, error: sbError } = await signInWithEmail(email, password);
+      if (sbError || !data.session) {
+        setError(sbError?.message || 'Unable to sign in. Please verify your email and password.');
         setLoading(false);
-        setError(sbError.message || 'Invalid verification code.');
         return;
       }
-      weddingStorage.loginOrRegisterUser(fullName, fullPhone, data?.user?.id);
+
+      await weddingStorage.refreshState();
       setLoading(false);
       onLoginSuccess('couple');
+    } catch (err: any) {
+      setLoading(false);
+      setError(err?.message || 'Unable to connect to authentication service.');
+    }
+  };
+
+  const handleSignUp = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!fullName.trim()) {
+      setError('Please enter your full name.');
+      return;
+    }
+    if (!email.trim() || !email.includes('@')) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.');
       return;
     }
 
-    setTimeout(() => {
-      setLoading(false);
-      const user = weddingStorage.loginOrRegisterUser(fullName, fullPhone);
+    setError(null);
+    setInfoMessage(null);
+    setLoading(true);
 
-      // Check if user is an existing admin or guest
-      const activeWeddingId = weddingStorage.getActiveWeddingId();
-      const guest = weddingStorage.getGuestPartyByPhone(phoneNumber, activeWeddingId);
-      const members = weddingStorage.getMembers(activeWeddingId);
-      const isMember = members.some(m => m.userId === user.id);
+    try {
+      const { data, error: sbError } = await signUpWithEmail(email, password, {
+        full_name: fullName.trim(),
+        phone: phone.trim() || undefined,
+      });
 
-      if (guest && !isMember) {
-        onLoginSuccess('guest', guest.invitationToken);
-      } else {
-        onLoginSuccess('couple');
+      if (sbError) {
+        setError(sbError.message || 'Unable to create account.');
+        setLoading(false);
+        return;
       }
-    }, 450);
-  };
 
-  const handleOtpChange = (index: number, val: string) => {
-    if (val.length > 1) val = val.slice(-1);
-    const next = [...otp];
-    next[index] = val;
-    setOtp(next);
-    if (val && index < 5) {
-      document.getElementById(`login-otp-${index + 1}`)?.focus();
+      if (data.session) {
+        await weddingStorage.syncProfile(fullName.trim(), phone.trim() || undefined);
+        setLoading(false);
+        onLoginSuccess('couple');
+      } else {
+        setLoading(false);
+        setInfoMessage(
+          'Account created! Please check your inbox to confirm your email address, then sign in.'
+        );
+        setPlannerTab('signin');
+      }
+    } catch (err: any) {
+      setLoading(false);
+      setError(err?.message || 'Unable to create account.');
     }
   };
 
-  const handleQuickDemoPersona = (name: string, phone: string, id: string, target: 'couple' | 'admin') => {
-    weddingStorage.loginOrRegisterUser(name, phone, id);
-    onLoginSuccess(target);
-  };
-
-  const handleOpenInviteCode = () => {
+  const handleOpenInviteCode = async () => {
     setError(null);
+    setInfoMessage(null);
     let token = inviteCode.trim();
     if (!token) {
       setError('Please enter an invitation token or link.');
@@ -170,12 +130,16 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
         token = token.split('invite=')[1]?.split('&')[0] || token;
       }
     }
-    const found = weddingStorage.getGuestPartyByToken(token);
-    if (!found) {
-      setError('Invitation link or code not found. Try e.g. vows_sharma_7721');
-      return;
+
+    setLoading(true);
+    try {
+      const bundle = await weddingStorage.fetchInviteByToken(token);
+      setLoading(false);
+      onLoginSuccess('guest', bundle.guestParty.invitationToken);
+    } catch (err: any) {
+      setLoading(false);
+      setError(err?.message || 'Invitation link or token not found.');
     }
-    onLoginSuccess('guest', found.invitationToken);
   };
 
   return (
@@ -251,19 +215,20 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
 
             <div className="pt-2 flex items-center gap-6 text-xs text-[#81796D]">
               <button
+                type="button"
                 onClick={onExploreFeatures}
                 className="text-[#282622] font-medium hover:text-[#B69A69] underline underline-offset-4 transition-colors"
               >
                 Explore platform features & preview &darr;
               </button>
               <span className="flex items-center gap-1.5">
-                <span className={`w-2 h-2 rounded-full ${isSupabaseConfigured ? 'bg-[#83977B]' : 'bg-[#B69A69]'}`} />
-                {isSupabaseConfigured ? 'Supabase Cloud Connected' : 'Server & Supabase-Ready Storage'}
+                <span className={`w-2 h-2 rounded-full ${isSupabaseConfigured ? 'bg-[#83977B]' : 'bg-amber-500'}`} />
+                {isSupabaseConfigured ? 'Supabase PostgreSQL Connected' : 'Configure Supabase Keys in .env.local'}
               </span>
             </div>
           </div>
 
-          {/* Right Column: Login & Registration Card */}
+          {/* Right Column: Email/Password Login & Registration Card */}
           <div className="lg:col-span-6">
             <div className="bg-white border border-[#E8E1D5] rounded-2xl shadow-xl overflow-hidden max-w-lg mx-auto">
               {/* Card Header & Mode Tabs */}
@@ -285,6 +250,7 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
                     onClick={() => {
                       setAuthMode('planner');
                       setError(null);
+                      setInfoMessage(null);
                     }}
                     className={`py-2 px-3 rounded-lg transition-colors ${
                       authMode === 'planner'
@@ -299,6 +265,7 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
                     onClick={() => {
                       setAuthMode('invite');
                       setError(null);
+                      setInfoMessage(null);
                     }}
                     className={`py-2 px-3 rounded-lg transition-colors ${
                       authMode === 'invite'
@@ -319,200 +286,178 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
                   </div>
                 )}
 
-                {authMode === 'planner' ? (
-                  step === 'phone' ? (
-                    <div className="space-y-4">
-                      {/* Role Intent */}
-                      <div>
-                        <label className="block text-[11px] font-medium text-[#81796D] uppercase tracking-wider mb-1.5">
-                          I am signing in as
-                        </label>
-                        <div className="grid grid-cols-3 gap-2 text-xs">
-                          {(
-                            [
-                              { id: 'bride', label: 'Bride' },
-                              { id: 'groom', label: 'Groom' },
-                              { id: 'family', label: 'Family Admin' },
-                            ] as const
-                          ).map(r => (
-                            <button
-                              key={r.id}
-                              type="button"
-                              onClick={() => setRoleIntent(r.id)}
-                              className={`py-2 px-3 rounded-xl border font-medium transition-colors ${
-                                roleIntent === r.id
-                                  ? 'bg-[#282622] text-[#FAF8F3] border-[#282622]'
-                                  : 'bg-[#FAF8F3] text-[#282622] border-[#E8E1D5] hover:border-[#B69A69]'
-                              }`}
-                            >
-                              {r.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
+                {infoMessage && (
+                  <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 shrink-0 text-[#83977B]" />
+                    <span>{infoMessage}</span>
+                  </div>
+                )}
 
-                      {/* Full Name */}
+                {authMode === 'planner' ? (
+                  <form
+                    onSubmit={plannerTab === 'signin' ? handleSignIn : handleSignUp}
+                    className="space-y-4"
+                  >
+                    {/* Sign In / Create Account Switcher */}
+                    <div className="flex items-center justify-between text-xs border-b border-[#E8E1D5] pb-3">
+                      <div className="flex gap-4">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPlannerTab('signin');
+                            setError(null);
+                          }}
+                          className={`pb-1 font-medium border-b-2 transition-colors ${
+                            plannerTab === 'signin'
+                              ? 'border-[#282622] text-[#282622]'
+                              : 'border-transparent text-[#81796D] hover:text-[#282622]'
+                          }`}
+                        >
+                          Sign In
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPlannerTab('signup');
+                            setError(null);
+                          }}
+                          className={`pb-1 font-medium border-b-2 transition-colors ${
+                            plannerTab === 'signup'
+                              ? 'border-[#282622] text-[#282622]'
+                              : 'border-transparent text-[#81796D] hover:text-[#282622]'
+                          }`}
+                        >
+                          Create Account
+                        </button>
+                      </div>
+                    </div>
+
+                    {plannerTab === 'signup' && (
+                      <>
+                        {/* Role Intent */}
+                        <div>
+                          <label className="block text-[11px] font-medium text-[#81796D] uppercase tracking-wider mb-1.5">
+                            I am signing up as
+                          </label>
+                          <div className="grid grid-cols-3 gap-2 text-xs">
+                            {(
+                              [
+                                { id: 'bride', label: 'Bride' },
+                                { id: 'groom', label: 'Groom' },
+                                { id: 'family', label: 'Family Admin' },
+                              ] as const
+                            ).map(r => (
+                              <button
+                                key={r.id}
+                                type="button"
+                                onClick={() => setRoleIntent(r.id)}
+                                className={`py-2 px-3 rounded-xl border font-medium transition-colors ${
+                                  roleIntent === r.id
+                                    ? 'bg-[#282622] text-[#FAF8F3] border-[#282622]'
+                                    : 'bg-[#FAF8F3] text-[#282622] border-[#E8E1D5] hover:border-[#B69A69]'
+                                }`}
+                              >
+                                {r.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Full Name */}
+                        <div>
+                          <label className="block text-[11px] font-medium text-[#81796D] uppercase tracking-wider mb-1.5">
+                            Your Full Name *
+                          </label>
+                          <div className="relative">
+                            <User className="w-4 h-4 text-[#81796D] absolute left-3.5 top-3 pointer-events-none" />
+                            <input
+                              type="text"
+                              value={fullName}
+                              onChange={e => setFullName(e.target.value)}
+                              placeholder={roleIntent === 'groom' ? 'e.g. Kabir Singhania' : 'e.g. Meera Kapoor'}
+                              className="w-full pl-10 pr-3.5 py-2.5 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-sm text-[#282622] focus:bg-white focus:border-[#B69A69] outline-none"
+                            />
+                          </div>
+                        </div>
+                      </>
+                    )}
+
+                    {/* Email */}
+                    <div>
+                      <label className="block text-[11px] font-medium text-[#81796D] uppercase tracking-wider mb-1.5">
+                        Email Address *
+                      </label>
+                      <div className="relative">
+                        <Mail className="w-4 h-4 text-[#81796D] absolute left-3.5 top-3 pointer-events-none" />
+                        <input
+                          type="email"
+                          value={email}
+                          onChange={e => setEmail(e.target.value)}
+                          placeholder="meera@example.com"
+                          className="w-full pl-10 pr-3.5 py-2.5 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-sm text-[#282622] focus:bg-white focus:border-[#B69A69] outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    {plannerTab === 'signup' && (
                       <div>
                         <label className="block text-[11px] font-medium text-[#81796D] uppercase tracking-wider mb-1.5">
-                          Your Full Name
+                          Mobile Number (Optional, for family invite matching)
                         </label>
                         <div className="relative">
-                          <User className="w-4 h-4 text-[#81796D] absolute left-3.5 top-3 pointer-events-none" />
+                          <Phone className="w-4 h-4 text-[#81796D] absolute left-3.5 top-3 pointer-events-none" />
                           <input
-                            type="text"
-                            value={fullName}
-                            onChange={e => setFullName(e.target.value)}
-                            placeholder={roleIntent === 'groom' ? 'e.g. Kabir Singhania' : 'e.g. Meera Kapoor'}
+                            type="tel"
+                            value={phone}
+                            onChange={e => setPhone(e.target.value)}
+                            placeholder="+91 98201 44512"
                             className="w-full pl-10 pr-3.5 py-2.5 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-sm text-[#282622] focus:bg-white focus:border-[#B69A69] outline-none"
                           />
                         </div>
                       </div>
+                    )}
 
-                      {/* Mobile Number */}
-                      <div>
-                        <label className="block text-[11px] font-medium text-[#81796D] uppercase tracking-wider mb-1.5">
-                          Mobile Number
-                        </label>
-                        <div className="flex rounded-xl border border-[#E8E1D5] bg-[#FAF8F3] overflow-hidden focus-within:bg-white focus-within:border-[#B69A69]">
-                          <select
-                            value={countryCode}
-                            onChange={e => setCountryCode(e.target.value)}
-                            className="bg-transparent px-3 py-2.5 text-xs text-[#282622] border-r border-[#E8E1D5] outline-none cursor-pointer"
-                          >
-                            {COUNTRY_CODES.map(c => (
-                              <option key={c.code} value={c.code}>
-                                {c.flag} {c.code}
-                              </option>
-                            ))}
-                          </select>
-                          <div className="relative flex-1 flex items-center">
-                            <Phone className="w-4 h-4 text-[#81796D] absolute left-3 pointer-events-none" />
-                            <input
-                              type="tel"
-                              value={phoneNumber}
-                              onChange={e => setPhoneNumber(e.target.value)}
-                              placeholder="98201 44512"
-                              className="w-full pl-9 pr-3 py-2.5 text-sm text-[#282622] bg-transparent outline-none"
-                              onKeyDown={e => e.key === 'Enter' && handleSendOtp()}
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleSendOtp}
-                        disabled={loading}
-                        className="w-full py-3 px-4 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium tracking-wide transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
-                      >
-                        <span>{loading ? 'Sending OTP...' : 'Continue with Mobile OTP'}</span>
-                        <ArrowRight className="w-4 h-4 text-[#B69A69]" />
-                      </button>
-
-                      {/* Mode Disclosure + Demo Personas */}
-                      <div className="pt-4 border-t border-[#E8E1D5] space-y-3">
-                        <div className="flex items-start gap-2 text-[11px] text-[#81796D]">
-                          <ShieldCheck className="w-3.5 h-3.5 text-[#B69A69] shrink-0 mt-0.5" />
-                          <span>
-                            {isSupabaseConfigured
-                              ? 'Live Supabase Phone OTP active.'
-                              : 'Demo/Preview Mode: Data saves to the local backend & Supabase schema. Use OTP 123456 or test an existing couple profile:'}
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleQuickDemoPersona('Meera Kapoor', '+91 98201 44512', 'usr_meera_kapoor', 'couple')
-                            }
-                            className="p-2.5 text-left rounded-xl border border-[#E8E1D5] bg-[#FAF8F3] hover:bg-white hover:border-[#B69A69] transition-all"
-                          >
-                            <p className="text-xs font-semibold text-[#282622]">Sign in as Meera (Bride)</p>
-                            <p className="text-[10px] text-[#81796D]">Existing Udaipur wedding</p>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleQuickDemoPersona('Kabir Singhania', '+91 98112 39910', 'usr_kabir_singhania', 'couple')
-                            }
-                            className="p-2.5 text-left rounded-xl border border-[#E8E1D5] bg-[#FAF8F3] hover:bg-white hover:border-[#B69A69] transition-all"
-                          >
-                            <p className="text-xs font-semibold text-[#282622]">Sign in as Kabir (Groom)</p>
-                            <p className="text-[10px] text-[#81796D]">Co-owner workspace</p>
-                          </button>
-                        </div>
+                    {/* Password */}
+                    <div>
+                      <label className="block text-[11px] font-medium text-[#81796D] uppercase tracking-wider mb-1.5">
+                        Password *
+                      </label>
+                      <div className="relative">
+                        <Lock className="w-4 h-4 text-[#81796D] absolute left-3.5 top-3 pointer-events-none" />
+                        <input
+                          type="password"
+                          value={password}
+                          onChange={e => setPassword(e.target.value)}
+                          placeholder="••••••••"
+                          className="w-full pl-10 pr-3.5 py-2.5 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-sm text-[#282622] focus:bg-white focus:border-[#B69A69] outline-none"
+                        />
                       </div>
                     </div>
-                  ) : (
-                    <div className="space-y-4">
-                      <div className="text-center space-y-1">
-                        <p className="text-xs text-[#81796D]">
-                          Enter the 6-digit verification code sent to
-                        </p>
-                        <p className="text-sm font-semibold text-[#282622]">
-                          {countryCode} {phoneNumber}
-                        </p>
-                        {!isSupabaseConfigured && (
-                          <p className="text-[11px] text-[#B69A69]">
-                            Demo OTP pre-filled: 123456
-                          </p>
-                        )}
-                      </div>
 
-                      <div className="flex justify-center gap-2">
-                        {otp.map((digit, idx) => (
-                          <input
-                            key={idx}
-                            id={`login-otp-${idx}`}
-                            type="text"
-                            inputMode="numeric"
-                            maxLength={1}
-                            value={digit}
-                            onChange={e => handleOtpChange(idx, e.target.value)}
-                            className="w-10 h-12 text-center text-lg font-semibold text-[#282622] bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl focus:bg-white focus:border-[#B69A69] outline-none"
-                          />
-                        ))}
-                      </div>
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="w-full py-3 px-4 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium tracking-wide transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
+                    >
+                      <span>
+                        {loading
+                          ? plannerTab === 'signin'
+                            ? 'Signing In...'
+                            : 'Creating Account...'
+                          : plannerTab === 'signin'
+                          ? 'Sign In to Wedding Hub'
+                          : 'Create Account & Start Planning'}
+                      </span>
+                      <ArrowRight className="w-4 h-4 text-[#B69A69]" />
+                    </button>
 
-                      <div className="flex items-center justify-between text-xs text-[#81796D]">
-                        <span>Didn't receive code?</span>
-                        {canResend ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCountdown(30);
-                              setCanResend(false);
-                            }}
-                            className="text-[#B69A69] font-medium hover:underline"
-                          >
-                            Resend OTP
-                          </button>
-                        ) : (
-                          <span className="tabular-nums">Resend in {countdown}s</span>
-                        )}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleVerifyOtp}
-                        disabled={loading}
-                        className="w-full py-3 px-4 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium transition-colors flex items-center justify-center gap-2"
-                      >
-                        <span>{loading ? 'Verifying...' : 'Verify & Enter Wedding Hub'}</span>
-                        <CheckCircle2 className="w-4 h-4 text-[#83977B]" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setStep('phone')}
-                        className="w-full text-xs text-[#81796D] hover:text-[#282622] text-center"
-                      >
-                        &larr; Edit Name or Mobile Number
-                      </button>
+                    <div className="pt-3 border-t border-[#E8E1D5] flex items-start gap-2 text-[11px] text-[#81796D]">
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#B69A69] shrink-0 mt-0.5" />
+                      <span>
+                        Secured with Supabase Email & Password Authentication and PostgreSQL persistence.
+                      </span>
                     </div>
-                  )
+                  </form>
                 ) : (
                   /* Guest Invitation Code Entry */
                   <div className="space-y-4">
@@ -528,7 +473,7 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
                         type="text"
                         value={inviteCode}
                         onChange={e => setInviteCode(e.target.value)}
-                        placeholder="e.g. vows_sharma_7721"
+                        placeholder="Paste invite token or full URL..."
                         className="w-full px-3.5 py-2.5 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-sm text-[#282622] focus:bg-white focus:border-[#B69A69] outline-none"
                         onKeyDown={e => e.key === 'Enter' && handleOpenInviteCode()}
                       />
@@ -537,22 +482,12 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
                     <button
                       type="button"
                       onClick={handleOpenInviteCode}
-                      className="w-full py-3 px-4 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium transition-colors flex items-center justify-center gap-2"
+                      disabled={loading}
+                      className="w-full py-3 px-4 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
                     >
-                      <span>Open My Wedding Invitation</span>
+                      <span>{loading ? 'Checking Invitation...' : 'Open My Wedding Invitation'}</span>
                       <ArrowRight className="w-4 h-4 text-[#B69A69]" />
                     </button>
-
-                    <div className="pt-3 border-t border-[#E8E1D5] text-xs text-[#81796D] flex items-center justify-between">
-                      <span>Sample guest invite token:</span>
-                      <button
-                        type="button"
-                        onClick={() => setInviteCode('vows_sharma_7721')}
-                        className="font-mono text-[#B69A69] hover:underline font-medium"
-                      >
-                        vows_sharma_7721
-                      </button>
-                    </div>
                   </div>
                 )}
               </div>

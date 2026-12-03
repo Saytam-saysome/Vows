@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { X, Check, UtensilsCrossed, Users, Sparkles, AlertCircle, Heart } from 'lucide-react';
-import { WeddingEvent, GuestParty, EventRSVP, FoodPreference, RSVPAttendee } from '../../types/wedding';
+import { X, Check, AlertCircle } from 'lucide-react';
+import { WeddingEvent, GuestParty, EventRSVP, FoodPreference } from '../../types/wedding';
 import { weddingStorage } from '../../services/storage';
 
 interface GuestRSVPModalProps {
@@ -9,7 +9,7 @@ interface GuestRSVPModalProps {
   event: WeddingEvent;
   guestParty: GuestParty;
   existingRSVP?: EventRSVP;
-  onSubmitted: () => void;
+  onSubmitted: (saved: EventRSVP) => void;
 }
 
 export function GuestRSVPModal({
@@ -28,19 +28,32 @@ export function GuestRSVPModal({
       : 'attending'
   );
   const [attendeeCount, setAttendeeCount] = useState<number>(
-    existingRSVP ? existingRSVP.attendeeCount : Math.min(2, guestParty.maxAttendees)
+    existingRSVP && existingRSVP.attendeeCount > 0
+      ? existingRSVP.attendeeCount
+      : Math.min(2, guestParty.maxAttendees)
   );
 
-  const [attendees, setAttendees] = useState<{
-    name: string;
-    foodPreference: FoodPreference;
-    dietaryNotes: string;
-  }[]>([]);
+  const [attendees, setAttendees] = useState<
+    {
+      name: string;
+      foodPreference: FoodPreference;
+      dietaryNotes: string;
+    }[]
+  >([]);
 
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
+    setStatus(
+      existingRSVP?.status === 'not_attending'
+        ? 'not_attending'
+        : existingRSVP?.status === 'maybe'
+        ? 'maybe'
+        : 'attending'
+    );
+
     if (existingRSVP && existingRSVP.attendees.length > 0) {
       setAttendees(
         existingRSVP.attendees.map(a => ({
@@ -51,7 +64,6 @@ export function GuestRSVPModal({
       );
       setAttendeeCount(existingRSVP.attendeeCount);
     } else {
-      // Initialize with default attendee rows
       const count = Math.min(2, guestParty.maxAttendees);
       setAttendeeCount(count);
       const initialRows = [];
@@ -93,7 +105,7 @@ export function GuestRSVPModal({
     setAttendees(updated);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -105,19 +117,27 @@ export function GuestRSVPModal({
       }
     }
 
-    weddingStorage.submitRSVP({
-      guestPartyId: guestParty.id,
-      eventId: event.id,
-      status,
-      attendees: status === 'attending' ? attendees : [],
-    });
+    setSubmitting(true);
+    try {
+      const saved = await weddingStorage.submitRSVP({
+        guestPartyId: guestParty.id,
+        eventId: event.id,
+        status,
+        attendees: status === 'attending' ? attendees : [],
+        invitationToken: guestParty.invitationToken,
+      });
 
-    setSuccess(true);
-    setTimeout(() => {
-      setSuccess(false);
-      onSubmitted();
-      onClose();
-    }, 1200);
+      setSubmitting(false);
+      setSuccess(true);
+      setTimeout(() => {
+        setSuccess(false);
+        onSubmitted(saved);
+        onClose();
+      }, 900);
+    } catch (err: any) {
+      setSubmitting(false);
+      setError(err?.message || 'Failed to save your RSVP. Please try again.');
+    }
   };
 
   return (
@@ -129,14 +149,13 @@ export function GuestRSVPModal({
             <span className="font-serif tracking-widest text-[#B69A69] text-xs uppercase font-medium">
               Guest RSVP Portal
             </span>
-            <h3 className="font-serif text-2xl text-[#282622] font-semibold mt-0.5">
-              {event.name}
-            </h3>
+            <h3 className="font-serif text-2xl text-[#282622] font-semibold mt-0.5">{event.name}</h3>
             <p className="text-xs text-[#81796D]">
               {event.startTime} · {event.venueName}
             </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="w-8 h-8 rounded-full border border-[#E8E1D5] flex items-center justify-center text-[#81796D] hover:text-[#282622] hover:bg-[#F2EDE3] transition-colors"
           >
@@ -156,8 +175,8 @@ export function GuestRSVPModal({
           {success && (
             <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-800 text-center space-y-1">
               <Check className="w-6 h-6 text-[#83977B] mx-auto" />
-              <p className="font-serif text-base font-semibold">RSVP Received with Gratitude!</p>
-              <p className="text-[11px] text-[#81796D]">Your response has updated the celebration roster.</p>
+              <p className="font-serif text-base font-semibold">RSVP Saved with Gratitude!</p>
+              <p className="text-[11px] text-[#81796D]">Your response has been saved to the celebration roster.</p>
             </div>
           )}
 
@@ -283,7 +302,7 @@ export function GuestRSVPModal({
                               : 'bg-[#FAF8F3] border-[#E8E1D5] text-[#282622]'
                           }`}
                         >
-                          🌱 Vegetarian
+                          Vegetarian
                         </button>
 
                         <button
@@ -295,7 +314,7 @@ export function GuestRSVPModal({
                               : 'bg-[#FAF8F3] border-[#E8E1D5] text-[#282622]'
                           }`}
                         >
-                          🍗 Non-Veg
+                          Non-Veg
                         </button>
 
                         <button
@@ -307,7 +326,7 @@ export function GuestRSVPModal({
                               : 'bg-[#FAF8F3] border-[#E8E1D5] text-[#282622]'
                           }`}
                         >
-                          ✨ Special Diet
+                          Special Diet
                         </button>
                       </div>
                     </div>
@@ -342,10 +361,11 @@ export function GuestRSVPModal({
           <button
             type="button"
             onClick={handleSubmit}
-            className="px-6 py-2.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium transition-colors shadow-sm flex items-center gap-1.5"
+            disabled={submitting}
+            className="px-6 py-2.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium transition-colors shadow-sm flex items-center gap-1.5 disabled:opacity-50"
           >
             <Check className="w-3.5 h-3.5 text-[#B69A69]" />
-            <span>Confirm RSVP</span>
+            <span>{submitting ? 'Saving RSVP...' : 'Confirm RSVP'}</span>
           </button>
         </div>
       </div>

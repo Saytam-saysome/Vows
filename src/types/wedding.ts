@@ -13,6 +13,7 @@ export type InvitationStatus = 'created' | 'sent' | 'viewed' | 'rsvp_completed' 
 export interface UserProfile {
   id: string;
   fullName: string;
+  email?: string;
   phone: string;
   avatarUrl?: string;
   createdAt: string;
@@ -38,6 +39,7 @@ export interface WeddingMember {
   weddingId: string;
   userId: string;
   name: string;
+  email?: string;
   phone: string;
   role: UserRole;
   side: FamilySide;

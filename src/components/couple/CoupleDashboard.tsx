@@ -6,7 +6,6 @@ import {
   ArrowRight,
   Search,
   LogOut,
-  Sparkles,
   Database
 } from 'lucide-react';
 import { Wedding, UserProfile } from '../../types/wedding';
@@ -30,13 +29,11 @@ export function CoupleDashboard({
   onOpenSupabaseModal,
 }: CoupleDashboardProps) {
   const [userWeddings, setUserWeddings] = useState<Wedding[]>([]);
-  const [allWeddings, setAllWeddings] = useState<Wedding[]>([]);
   const [filter, setFilter] = useState<'all' | 'upcoming' | 'shared'>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   const loadData = () => {
     setUserWeddings(weddingStorage.getWeddingsForUser(currentUser));
-    setAllWeddings(weddingStorage.getWeddings());
   };
 
   useEffect(() => {
@@ -76,7 +73,7 @@ export function CoupleDashboard({
                   Couple & Planner Hub
                 </span>
                 <span className="text-xs text-[#81796D]">·</span>
-                <span className="text-xs text-[#81796D]">{currentUser.phone}</span>
+                <span className="text-xs text-[#81796D]">{currentUser.email || currentUser.phone}</span>
               </div>
               <h1 className="font-serif text-3xl sm:text-4xl text-[#282622] font-normal">
                 Namaste, {currentUser.fullName}
@@ -211,7 +208,11 @@ export function CoupleDashboard({
               const stats = weddingStorage.getWeddingStats(wedding.id);
               const events = weddingStorage.getEvents(wedding.id);
               const members = weddingStorage.getMembers(wedding.id);
-              const currentMember = members.find(m => m.userId === currentUser.id);
+              const currentMember = members.find(
+                m =>
+                  m.userId === currentUser.id ||
+                  (currentUser.email && m.email && m.email.toLowerCase() === currentUser.email.toLowerCase())
+              );
               const roleLabel = currentMember ? currentMember.role : wedding.createdBy === currentUser.id ? 'owner' : 'admin';
 
               return (
@@ -314,30 +315,6 @@ export function CoupleDashboard({
             })}
           </div>
         </div>
-
-        {/* Sample Workspace Helper for Newly Registered Couples */}
-        {userWeddings.length === 0 && allWeddings.length > 0 && (
-          <div className="p-6 bg-white rounded-2xl border border-[#E8E1D5] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <Sparkles className="w-5 h-5 text-[#B69A69] shrink-0 mt-0.5" />
-              <div>
-                <h3 className="font-serif text-lg font-semibold text-[#282622]">
-                  Want to inspect a populated wedding first?
-                </h3>
-                <p className="text-xs text-[#81796D]">
-                  Open the sample Udaipur Palace wedding workspace to see events, guest links, and dietary analytics in action.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => onOpenWedding(allWeddings[0].id)}
-              className="py-2 px-4 rounded-xl border border-[#E8E1D5] hover:border-[#B69A69] bg-[#FAF8F3] text-xs font-medium text-[#282622] whitespace-nowrap"
-            >
-              Open Sample Wedding &rarr;
-            </button>
-          </div>
-        )}
       </section>
     </div>
   );

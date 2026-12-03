@@ -21,29 +21,54 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
   : null;
 
 /**
- * Send SMS OTP via Supabase Auth when configured
+ * Sign in with Email & Password via Supabase Auth
  */
-export async function sendSupabasePhoneOtp(phone: string) {
+export async function signInWithEmail(email: string, password: string) {
   if (!supabase) {
-    return { error: new Error('Supabase is not configured in environment variables.') };
+    return {
+      data: { user: null, session: null },
+      error: new Error('Supabase Auth is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.'),
+    };
   }
-  return await supabase.auth.signInWithOtp({
-    phone,
+  return await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password,
   });
 }
 
 /**
- * Verify SMS OTP via Supabase Auth when configured
+ * Register a new account with Email & Password via Supabase Auth
  */
-export async function verifySupabasePhoneOtp(phone: string, token: string) {
+export async function signUpWithEmail(
+  email: string,
+  password: string,
+  metadata: { full_name: string; phone?: string }
+) {
   if (!supabase) {
-    return { data: null, error: new Error('Supabase is not configured in environment variables.') };
+    return {
+      data: { user: null, session: null },
+      error: new Error('Supabase Auth is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.'),
+    };
   }
-  return await supabase.auth.verifyOtp({
-    phone,
-    token,
-    type: 'sms',
+  return await supabase.auth.signUp({
+    email: email.trim(),
+    password,
+    options: {
+      data: {
+        full_name: metadata.full_name.trim(),
+        phone: metadata.phone?.trim() || undefined,
+      },
+    },
   });
+}
+
+/**
+ * Retrieve the active Supabase JWT access token for authenticated server requests
+ */
+export async function getAccessToken(): Promise<string | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token || null;
 }
 
 /**

@@ -5,13 +5,18 @@ import {
   ExternalLink,
   ChevronRight,
   Shirt,
-  ShieldCheck,
   Phone,
   ArrowRight,
-  CheckCircle2,
-  UserPlus
+  AlertCircle,
 } from 'lucide-react';
-import { Wedding, GuestParty, WeddingEvent } from '../../types/wedding';
+import {
+  Wedding,
+  GuestParty,
+  WeddingEvent,
+  EventSection,
+  Announcement,
+  EventRSVP,
+} from '../../types/wedding';
 import { weddingStorage } from '../../services/storage';
 import { GuestRSVPModal } from './GuestRSVPModal';
 
@@ -30,18 +35,32 @@ export function GuestPortal({
   isPreviewFromAdmin = false,
   onExitGuestView,
 }: GuestPortalProps) {
-  const [resolvedWeddingId, setResolvedWeddingId] = useState(weddingId);
-  const [wedding, setWedding] = useState<Wedding | undefined>(() => weddingStorage.getWeddingById(weddingId));
-  const [guestParties, setGuestParties] = useState<GuestParty[]>(() => weddingStorage.getGuestParties(weddingId));
+  const [loadingPortal, setLoadingPortal] = useState(!isPreviewFromAdmin && Boolean(initialToken || initialEventId));
+  const [wedding, setWedding] = useState<Wedding | undefined>(() =>
+    isPreviewFromAdmin ? weddingStorage.getWeddingById(weddingId) : undefined
+  );
+  const [guestParties, setGuestParties] = useState<GuestParty[]>(() =>
+    isPreviewFromAdmin ? weddingStorage.getGuestParties(weddingId) : []
+  );
   const [activeGuest, setActiveGuest] = useState<GuestParty | undefined>(undefined);
+  const [portalEvents, setPortalEvents] = useState<WeddingEvent[]>(() =>
+    isPreviewFromAdmin ? weddingStorage.getEvents(weddingId) : []
+  );
+  const [portalSections, setPortalSections] = useState<EventSection[]>([]);
+  const [portalAnnouncements, setPortalAnnouncements] = useState<Announcement[]>(() =>
+    isPreviewFromAdmin ? weddingStorage.getAnnouncements(weddingId).filter(a => a.isPublished) : []
+  );
+  const [portalRsvps, setPortalRsvps] = useState<EventRSVP[]>(() =>
+    isPreviewFromAdmin ? weddingStorage.getRSVPs(weddingId) : []
+  );
+  const [phoneLast4Hint, setPhoneLast4Hint] = useState<string>('');
 
-  // Verification gate state when opening via real URL (?invite= or ?event=)
+  // 1-step phone confirmation gate (No SMS OTP)
   const [isVerified, setIsVerified] = useState<boolean>(isPreviewFromAdmin);
   const [verifyPhone, setVerifyPhone] = useState('');
   const [verifyName, setVerifyName] = useState('');
+  const [verifyLoading, setVerifyLoading] = useState(false);
   const [verifyError, setVerifyError] = useState<string | null>(null);
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpCode, setOtpCode] = useState('123456');
 
   const [activeTab, setActiveTab] = useState<'details' | 'events' | 'announcements' | 'rsvp'>(
     initialEventId ? 'events' : 'details'
@@ -49,165 +68,172 @@ export function GuestPortal({
   const [rsvpEvent, setRsvpEvent] = useState<WeddingEvent | null>(null);
   const [selectedEventDetail, setSelectedEventDetail] = useState<WeddingEvent | null>(null);
 
-  // Resolve token or eventId across ALL weddings (not just activeWeddingId)
   useEffect(() => {
-    const resolveFromServerOrLocal = async () => {
-      let targetWeddingId = weddingId;
-      let matchedGuest: GuestParty | undefined;
-      let matchedEvent: WeddingEvent | undefined;
+    let active = true;
 
-      if (initialToken) {
-        matchedGuest = weddingStorage.getGuestPartyByToken(initialToken);
-        if (!matchedGuest) {
-          try {
-            const res = await fetch(`/api/invite/${encodeURIComponent(initialToken)}`);
-            if (res.ok) {
-              const data = await res.json();
-              matchedGuest = data.guestParty;
-            }
-          } catch {
-            // ignore
+    const hydratePortal = async () => {
+      if (isPreviewFromAdmin) {
+        const w = weddingStorage.getWeddingById(weddingId);
+        const parties = weddingStorage.getGuestParties(weddingId);
+        const evts = weddingStorage.getEvents(weddingId);
+        const anns = weddingStorage.getAnnouncements(weddingId).filter(a => a.isPublished);
+        const rsvpList = weddingStorage.getRSVPs(weddingId);
+
+        setWedding(w);
+        setGuestParties(parties);
+        setPortalEvents(evts);
+        setPortalAnnouncements(anns);
+        setPortalRsvps(rsvpList);
+        setIsVerified(true);
+
+        if (initialToken) {
+          setActiveGuest(parties.find(g => g.invitationToken === initialToken) || parties[0]);
+        } else if (parties.length > 0) {
+          setActiveGuest(parties[0]);
+        }
+
+        if (initialEventId) {
+          const matchedEvt = evts.find(e => e.id === initialEventId);
+          if (matchedEvt) {
+            setSelectedEventDetail(matchedEvt);
+            setActiveTab('events');
           }
         }
-        if (matchedGuest) {
-          targetWeddingId = matchedGuest.weddingId;
-          weddingStorage.updateGuestParty(matchedGuest.id, {
-            inviteStatus: matchedGuest.inviteStatus === 'rsvp_completed' ? 'rsvp_completed' : 'viewed',
-          });
-        }
+        setLoadingPortal(false);
+        return;
       }
 
-      if (initialEventId) {
-        matchedEvent = weddingStorage.getEventById(initialEventId);
-        if (!matchedEvent) {
-          try {
-            const res = await fetch(`/api/event-link/${encodeURIComponent(initialEventId)}`);
-            if (res.ok) {
-              const data = await res.json();
-              matchedEvent = data.event;
+      setLoadingPortal(true);
+      setVerifyError(null);
+
+      try {
+        if (initialToken) {
+          const bundle = await weddingStorage.fetchInviteByToken(initialToken);
+          if (!active) return;
+          setWedding(bundle.wedding);
+          setActiveGuest(bundle.guestParty);
+          setPortalEvents(bundle.events);
+          setPortalSections(bundle.sections);
+          setPortalAnnouncements(bundle.announcements);
+          setPortalRsvps(bundle.rsvps);
+          setPhoneLast4Hint(bundle.phoneLast4 || '');
+          if (initialEventId) {
+            const matchedEvt = bundle.events.find(e => e.id === initialEventId);
+            if (matchedEvt) {
+              setSelectedEventDetail(matchedEvt);
+              setActiveTab('events');
             }
-          } catch {
-            // ignore
           }
-        }
-        if (matchedEvent) {
-          targetWeddingId = matchedEvent.weddingId;
-          setSelectedEventDetail(matchedEvent);
+        } else if (initialEventId) {
+          const bundle = await weddingStorage.fetchEventLink(initialEventId);
+          if (!active) return;
+          setWedding(bundle.wedding);
+          setPortalEvents([bundle.event]);
+          setPortalSections(bundle.sections);
+          setPortalAnnouncements(bundle.announcements);
+          setSelectedEventDetail(bundle.event);
           setActiveTab('events');
         }
-      }
-
-      setResolvedWeddingId(targetWeddingId);
-      setWedding(weddingStorage.getWeddingById(targetWeddingId));
-      const parties = weddingStorage.getGuestParties(targetWeddingId);
-      setGuestParties(parties);
-
-      if (matchedGuest) {
-        setActiveGuest(matchedGuest);
-      } else if (isPreviewFromAdmin && parties.length > 0) {
-        setActiveGuest(parties[0]);
+      } catch (err: any) {
+        if (!active) return;
+        setVerifyError(err?.message || 'Invitation link not found or expired');
+      } finally {
+        if (active) setLoadingPortal(false);
       }
     };
 
-    resolveFromServerOrLocal();
+    hydratePortal();
+    return () => {
+      active = false;
+    };
   }, [weddingId, initialToken, initialEventId, isPreviewFromAdmin]);
 
-  const loadData = () => {
-    setWedding(weddingStorage.getWeddingById(resolvedWeddingId));
-    const parties = weddingStorage.getGuestParties(resolvedWeddingId);
-    setGuestParties(parties);
-    if (activeGuest) {
-      const refreshed = parties.find(g => g.id === activeGuest.id);
-      if (refreshed) setActiveGuest(refreshed);
-    }
-  };
-
+  // Sync admin preview updates from storage
   useEffect(() => {
-    window.addEventListener('vows_database_change', loadData);
-    return () => window.removeEventListener('vows_database_change', loadData);
-  }, [resolvedWeddingId, activeGuest?.id]);
+    if (!isPreviewFromAdmin) return;
+    const syncPreview = () => {
+      setWedding(weddingStorage.getWeddingById(weddingId));
+      const parties = weddingStorage.getGuestParties(weddingId);
+      setGuestParties(parties);
+      setPortalEvents(weddingStorage.getEvents(weddingId));
+      setPortalAnnouncements(weddingStorage.getAnnouncements(weddingId).filter(a => a.isPublished));
+      setPortalRsvps(weddingStorage.getRSVPs(weddingId));
+      if (activeGuest) {
+        const refreshed = parties.find(g => g.id === activeGuest.id);
+        if (refreshed) setActiveGuest(refreshed);
+      }
+    };
+    window.addEventListener('vows_database_change', syncPreview);
+    return () => window.removeEventListener('vows_database_change', syncPreview);
+  }, [isPreviewFromAdmin, weddingId, activeGuest?.id]);
 
-  // Verify guest mobile & enter portal
-  const handleSendGuestOtp = () => {
+  // 1-step confirmation without Phone OTP
+  const handleConfirmInvitation = async () => {
     setVerifyError(null);
     const clean = verifyPhone.replace(/\D/g, '');
-    if (clean.length < 8) {
-      setVerifyError('Please enter your 10-digit mobile number.');
+    if (clean.length < 4) {
+      setVerifyError('Please enter your registered mobile number.');
       return;
     }
 
-    if (activeGuest) {
-      const expectedClean = activeGuest.phone.replace(/\D/g, '').slice(-8);
-      if (!clean.endsWith(expectedClean)) {
-        setVerifyError(`Please enter the mobile number registered on this invitation (ending in ${expectedClean.slice(-4)}).`);
-        return;
-      }
-    }
-    setOtpSent(true);
-  };
-
-  const handleConfirmGuestOtp = () => {
-    setVerifyError(null);
-    if (otpCode.trim().length < 4) {
-      setVerifyError('Enter the verification code.');
-      return;
-    }
-
-    // If opened via direct event link without a guest token, find or register household
-    if (!activeGuest) {
-      const existing = weddingStorage.getGuestPartyByPhone(verifyPhone, resolvedWeddingId);
-      if (existing) {
-        setActiveGuest(existing);
-      } else {
+    setVerifyLoading(true);
+    try {
+      if (initialToken) {
+        const bundle = await weddingStorage.verifyInviteToken(initialToken, verifyPhone);
+        setWedding(bundle.wedding);
+        setActiveGuest(bundle.guestParty);
+        setPortalEvents(bundle.events);
+        setPortalSections(bundle.sections);
+        setPortalAnnouncements(bundle.announcements);
+        setPortalRsvps(bundle.rsvps);
+        setIsVerified(true);
+      } else if (initialEventId) {
         if (!verifyName.trim()) {
-          setVerifyError('Please enter your name or family name to RSVP.');
+          setVerifyError('Please enter your name or family name to continue.');
+          setVerifyLoading(false);
           return;
         }
-        const created = weddingStorage.addGuestParty({
-          weddingId: resolvedWeddingId,
-          primaryName: verifyName.trim(),
-          phone: verifyPhone.trim(),
-          maxAttendees: 4,
-          notes: 'Registered via direct event invitation link',
-          inviteStatus: 'viewed',
-          invitedEventIds: initialEventId
-            ? [initialEventId]
-            : weddingStorage.getEvents(resolvedWeddingId).map(e => e.id),
-        });
-        setActiveGuest(created);
+        const bundle = await weddingStorage.registerGuestForEventLink(
+          initialEventId,
+          verifyName.trim(),
+          verifyPhone.trim()
+        );
+        setWedding(bundle.wedding);
+        setActiveGuest(bundle.guestParty);
+        setPortalEvents(bundle.events);
+        setPortalSections(bundle.sections);
+        setPortalAnnouncements(bundle.announcements);
+        setPortalRsvps(bundle.rsvps);
+        setIsVerified(true);
       }
+    } catch (err: any) {
+      setVerifyError(err?.message || 'Could not confirm your invitation.');
+    } finally {
+      setVerifyLoading(false);
     }
-
-    setIsVerified(true);
   };
 
-  const handleDemoBypass = () => {
-    if (!activeGuest) {
-      const parties = weddingStorage.getGuestParties(resolvedWeddingId);
-      if (parties.length > 0) {
-        setActiveGuest(parties[0]);
-      } else {
-        const created = weddingStorage.addGuestParty({
-          weddingId: resolvedWeddingId,
-          primaryName: 'Guest Family',
-          phone: '+91 98000 11111',
-          maxAttendees: 4,
-          inviteStatus: 'viewed',
-          invitedEventIds: weddingStorage.getEvents(resolvedWeddingId).map(e => e.id),
-        });
-        setActiveGuest(created);
-      }
-    }
-    setIsVerified(true);
-  };
+  if (loadingPortal) {
+    return (
+      <div className="min-h-screen bg-[#FAF8F3] flex items-center justify-center p-6 text-center">
+        <div className="space-y-2">
+          <p className="font-serif text-xl text-[#282622]">Opening Your Invitation...</p>
+          <p className="text-xs text-[#81796D]">Fetching celebration schedule and RSVP details</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!wedding) {
     return (
       <div className="min-h-screen bg-[#FAF8F3] flex items-center justify-center p-6 text-center">
         <div className="max-w-md bg-white p-8 rounded-3xl border border-[#E8E1D5] space-y-4">
-          <h2 className="font-serif text-2xl text-[#282622]">Invitation Link Not Found</h2>
+          <h2 className="font-serif text-2xl text-[#282622]">
+            {isPreviewFromAdmin ? 'No Wedding Selected' : 'Invitation Link Not Found'}
+          </h2>
           <p className="text-xs text-[#81796D]">
-            This wedding invitation link may have been revoked or expired. Please contact the couple or family coordinator for an updated link.
+            {verifyError ||
+              'This wedding invitation link may have been revoked or expired. Please contact the couple or family coordinator for an updated link.'}
           </p>
           {onExitGuestView && (
             <button
@@ -223,9 +249,31 @@ export function GuestPortal({
     );
   }
 
-  // Gate: Guest Invitation Verification Screen (Step 1–6 of §8)
+  if (isPreviewFromAdmin && !activeGuest) {
+    return (
+      <div className="min-h-screen bg-[#FAF8F3] flex items-center justify-center p-6 text-center">
+        <div className="max-w-md bg-white p-8 rounded-3xl border border-[#E8E1D5] space-y-4">
+          <h2 className="font-serif text-2xl text-[#282622]">No Guest Households Yet</h2>
+          <p className="text-xs text-[#81796D]">
+            Add a guest household in People &amp; Access or Invitations &amp; Links first to preview the personalized guest portal.
+          </p>
+          {onExitGuestView && (
+            <button
+              type="button"
+              onClick={onExitGuestView}
+              className="px-4 py-2 bg-[#282622] text-white rounded-xl text-xs"
+            >
+              &larr; Back to Admin Suite
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Gate: 1-step Guest Invitation Confirmation (No Phone OTP)
   if (!isVerified || !activeGuest) {
-    const targetEvent = initialEventId ? weddingStorage.getEventById(initialEventId) : null;
+    const targetEvent = initialEventId ? portalEvents.find(e => e.id === initialEventId) : null;
 
     return (
       <div className="min-h-screen bg-[#FAF8F3] flex items-center justify-center p-4">
@@ -250,7 +298,12 @@ export function GuestPortal({
                 </p>
               ) : (
                 <p className="text-xs text-white/80 mt-1">
-                  {wedding.location} · {new Date(wedding.weddingDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+                  {wedding.location} ·{' '}
+                  {new Date(wedding.weddingDate).toLocaleDateString('en-US', {
+                    month: 'long',
+                    day: 'numeric',
+                    year: 'numeric',
+                  })}
                 </p>
               )}
             </div>
@@ -269,87 +322,58 @@ export function GuestPortal({
             )}
 
             {verifyError && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700">
-                {verifyError}
+              <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{verifyError}</span>
               </div>
             )}
 
-            {!otpSent ? (
-              <div className="space-y-3">
-                {!activeGuest && (
-                  <div>
-                    <label className="block font-medium text-[#81796D] mb-1">Your Name / Family Name</label>
-                    <input
-                      type="text"
-                      value={verifyName}
-                      onChange={e => setVerifyName(e.target.value)}
-                      placeholder="e.g. Aarav & Tanvi Kapoor"
-                      className="w-full px-3.5 py-2.5 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-sm text-[#282622] outline-none"
-                    />
-                  </div>
-                )}
-
+            <div className="space-y-3">
+              {!activeGuest && (
                 <div>
-                  <label className="block font-medium text-[#81796D] mb-1">
-                    {activeGuest
-                      ? `Confirm Mobile Number (ending in ${activeGuest.phone.replace(/\D/g, '').slice(-4)})`
-                      : 'Enter Your Mobile Number to Continue'}
-                  </label>
-                  <div className="relative">
-                    <Phone className="w-4 h-4 text-[#81796D] absolute left-3.5 top-3" />
-                    <input
-                      type="tel"
-                      value={verifyPhone}
-                      onChange={e => setVerifyPhone(e.target.value)}
-                      placeholder={activeGuest ? activeGuest.phone : '+91 98200 45678'}
-                      className="w-full pl-10 pr-3.5 py-2.5 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-sm text-[#282622] outline-none"
-                    />
-                  </div>
+                  <label className="block font-medium text-[#81796D] mb-1">Your Name / Family Name</label>
+                  <input
+                    type="text"
+                    value={verifyName}
+                    onChange={e => setVerifyName(e.target.value)}
+                    placeholder="e.g. Aarav & Tanvi Kapoor"
+                    className="w-full px-3.5 py-2.5 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-sm text-[#282622] outline-none"
+                  />
                 </div>
+              )}
 
-                <button
-                  type="button"
-                  onClick={handleSendGuestOtp}
-                  className="w-full py-3 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium flex items-center justify-center gap-2"
-                >
-                  <span>Verify Invitation & View Details</span>
-                  <ArrowRight className="w-4 h-4 text-[#B69A69]" />
-                </button>
+              <div>
+                <label className="block font-medium text-[#81796D] mb-1">
+                  {activeGuest && phoneLast4Hint
+                    ? `Confirm Your Mobile Number (ending in ${phoneLast4Hint})`
+                    : 'Enter Your Mobile Number to Open Invitation'}
+                </label>
+                <div className="relative">
+                  <Phone className="w-4 h-4 text-[#81796D] absolute left-3.5 top-3" />
+                  <input
+                    type="tel"
+                    value={verifyPhone}
+                    onChange={e => setVerifyPhone(e.target.value)}
+                    placeholder="+91 98200 45678"
+                    className="w-full pl-10 pr-3.5 py-2.5 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-sm text-[#282622] outline-none"
+                    onKeyDown={e => e.key === 'Enter' && handleConfirmInvitation()}
+                  />
+                </div>
               </div>
-            ) : (
-              <div className="space-y-3">
-                <p className="text-center text-[#81796D]">
-                  Enter OTP sent to <strong className="text-[#282622]">{verifyPhone}</strong> (Demo OTP: 123456)
-                </p>
-                <input
-                  type="text"
-                  value={otpCode}
-                  onChange={e => setOtpCode(e.target.value)}
-                  className="w-full text-center tracking-[0.5em] py-2.5 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-base font-semibold text-[#282622] outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={handleConfirmGuestOtp}
-                  className="w-full py-3 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium flex items-center justify-center gap-2"
-                >
-                  <CheckCircle2 className="w-4 h-4 text-[#83977B]" />
-                  <span>Enter Wedding Portal</span>
-                </button>
-              </div>
-            )}
 
-            {/* Demo Preview Shortcut */}
-            <div className="pt-3 border-t border-[#E8E1D5] flex items-center justify-between text-[11px] text-[#81796D]">
               <button
                 type="button"
-                onClick={handleDemoBypass}
-                className="text-[#B69A69] font-medium hover:underline flex items-center gap-1"
+                onClick={handleConfirmInvitation}
+                disabled={verifyLoading}
+                className="w-full py-3 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium flex items-center justify-center gap-2 disabled:opacity-50"
               >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Demo Mode: Verify Instantly</span>
+                <span>{verifyLoading ? 'Verifying Invitation...' : 'Open My Wedding Invitation'}</span>
+                <ArrowRight className="w-4 h-4 text-[#B69A69]" />
               </button>
+            </div>
 
-              {onExitGuestView && (
+            {onExitGuestView && (
+              <div className="pt-3 border-t border-[#E8E1D5] flex items-center justify-end text-[11px] text-[#81796D]">
                 <button
                   type="button"
                   onClick={onExitGuestView}
@@ -357,8 +381,8 @@ export function GuestPortal({
                 >
                   Exit
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -366,12 +390,16 @@ export function GuestPortal({
   }
 
   // Filter events ONLY to those this guest household is invited to
-  const allEvents = weddingStorage.getEvents(wedding.id);
-  const invitedEvents = allEvents.filter(
+  const invitedEvents = portalEvents.filter(
     e => e.isPublished && (activeGuest.invitedEventIds.includes(e.id) || e.id === initialEventId)
   );
-  const rsvps = weddingStorage.getRSVPs(wedding.id);
-  const announcements = weddingStorage.getAnnouncements(wedding.id).filter(a => a.isPublished);
+  const rsvps = isPreviewFromAdmin ? weddingStorage.getRSVPs(wedding.id) : portalRsvps;
+  const announcements = portalAnnouncements.filter(a => a.isPublished);
+
+  const getEventSections = (evtId: string) =>
+    isPreviewFromAdmin
+      ? weddingStorage.getSections(evtId)
+      : portalSections.filter(s => s.eventId === evtId);
 
   return (
     <div className="min-h-screen bg-[#FAF8F3] text-[#282622] font-sans pb-16">
@@ -573,7 +601,9 @@ export function GuestPortal({
                         />
                         <div>
                           <p className="font-serif text-sm font-semibold text-[#282622]">{evt.name}</p>
-                          <p className="text-[11px] text-[#81796D]">{evt.startTime} · {evt.venueName}</p>
+                          <p className="text-[11px] text-[#81796D]">
+                            {evt.startTime} · {evt.venueName}
+                          </p>
                         </div>
                       </div>
 
@@ -643,7 +673,9 @@ export function GuestPortal({
                   </div>
                   <div className="p-3 bg-[#FAF8F3] rounded-xl border border-[#E8E1D5]">
                     <span className="text-[#81796D] text-[10px] uppercase">Venue</span>
-                    <p className="font-semibold text-[#282622] truncate mt-0.5">{selectedEventDetail.venueName}</p>
+                    <p className="font-semibold text-[#282622] truncate mt-0.5">
+                      {selectedEventDetail.venueName}
+                    </p>
                     {selectedEventDetail.mapUrl && (
                       <a
                         href={selectedEventDetail.mapUrl}
@@ -662,14 +694,19 @@ export function GuestPortal({
                   <div className="p-4 bg-[#FAF8F3] rounded-2xl border border-[#E8E1D5] space-y-1">
                     <div className="flex items-center gap-1.5 text-[#B69A69]">
                       <Shirt className="w-3.5 h-3.5" />
-                      <span className="font-serif text-sm font-semibold text-[#282622]">Dress Code & Palette</span>
+                      <span className="font-serif text-sm font-semibold text-[#282622]">
+                        Dress Code & Palette
+                      </span>
                     </div>
                     <p className="text-xs text-[#81796D] leading-relaxed">{selectedEventDetail.dressCode}</p>
                   </div>
                 )}
 
-                {weddingStorage.getSections(selectedEventDetail.id).map(sec => (
-                  <div key={sec.id} className="p-4 bg-[#FAF8F3] rounded-2xl border border-[#E8E1D5] space-y-1 text-xs">
+                {getEventSections(selectedEventDetail.id).map(sec => (
+                  <div
+                    key={sec.id}
+                    className="p-4 bg-[#FAF8F3] rounded-2xl border border-[#E8E1D5] space-y-1 text-xs"
+                  >
                     <h4 className="font-serif text-base font-semibold text-[#282622]">{sec.title}</h4>
                     <p className="text-[#81796D] whitespace-pre-line leading-relaxed">{sec.content}</p>
                   </div>
@@ -790,9 +827,7 @@ export function GuestPortal({
               <span className="font-serif tracking-widest text-[#B69A69] text-[10px] font-semibold uppercase block">
                 Household Attendance Roster
               </span>
-              <h3 className="font-serif text-2xl font-semibold text-[#282622]">
-                {activeGuest.primaryName}
-              </h3>
+              <h3 className="font-serif text-2xl font-semibold text-[#282622]">{activeGuest.primaryName}</h3>
               <p className="text-xs text-[#81796D]">
                 Manage your attendance and culinary preferences for each celebration. Changes update live for the couple.
               </p>
@@ -809,7 +844,9 @@ export function GuestPortal({
                     <div className="flex items-start justify-between">
                       <div>
                         <h4 className="font-serif text-lg font-semibold text-[#282622]">{evt.name}</h4>
-                        <p className="text-xs text-[#81796D]">{evt.startTime} · {evt.venueName}</p>
+                        <p className="text-xs text-[#81796D]">
+                          {evt.startTime} · {evt.venueName}
+                        </p>
                       </div>
 
                       <span
@@ -831,12 +868,18 @@ export function GuestPortal({
 
                     {rsvp?.status === 'attending' && rsvp.attendees.length > 0 && (
                       <div className="p-3 bg-[#FAF8F3] rounded-xl border border-[#E8E1D5] space-y-1.5 text-xs">
-                        <p className="text-[10px] uppercase tracking-wider text-[#81796D] font-medium">Registered Attendees:</p>
+                        <p className="text-[10px] uppercase tracking-wider text-[#81796D] font-medium">
+                          Registered Attendees:
+                        </p>
                         {rsvp.attendees.map((att, i) => (
                           <div key={i} className="flex items-center justify-between">
                             <span className="font-medium text-[#282622]">{att.name}</span>
                             <span className="text-[#81796D] text-[11px]">
-                              {att.foodPreference === 'veg' ? 'Vegetarian' : att.foodPreference === 'non_veg' ? 'Non-Veg' : 'Special'}
+                              {att.foodPreference === 'veg'
+                                ? 'Vegetarian'
+                                : att.foodPreference === 'non_veg'
+                                ? 'Non-Veg'
+                                : 'Special'}
                               {att.dietaryNotes && ` (${att.dietaryNotes})`}
                             </span>
                           </div>
@@ -867,8 +910,21 @@ export function GuestPortal({
           event={rsvpEvent}
           guestParty={activeGuest}
           existingRSVP={rsvps.find(r => r.guestPartyId === activeGuest.id && r.eventId === rsvpEvent.id)}
-          onSubmitted={() => {
-            loadData();
+          onSubmitted={savedRsvp => {
+            setPortalRsvps(prev => {
+              const idx = prev.findIndex(
+                r => r.guestPartyId === savedRsvp.guestPartyId && r.eventId === savedRsvp.eventId
+              );
+              if (idx >= 0) {
+                const next = [...prev];
+                next[idx] = savedRsvp;
+                return next;
+              }
+              return [...prev, savedRsvp];
+            });
+            if (isPreviewFromAdmin) {
+              setPortalRsvps(weddingStorage.getRSVPs(wedding.id));
+            }
           }}
         />
       )}

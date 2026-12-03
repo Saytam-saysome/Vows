@@ -1,21 +1,48 @@
 -- ==========================================================
 -- VOWS WEDDING MANAGEMENT PLATFORM
--- Complete PostgreSQL + Supabase Relational Schema
--- Run this in your Supabase SQL Editor
+-- Complete PostgreSQL + Supabase Relational Schema (12 Tables)
+-- Run this in your Supabase SQL Editor for a fresh project.
+-- If you already ran the initial schema, run /supabase/migration_email_auth_rls.sql instead.
 -- ==========================================================
 
 -- Enable UUID generation
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
--- 1. Profiles (Synced with auth.users)
+-- 1. Profiles (Synced with auth.users for Email/Password Auth)
 CREATE TABLE IF NOT EXISTS public.profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   full_name TEXT NOT NULL,
-  phone TEXT UNIQUE NOT NULL,
+  email TEXT UNIQUE,
+  phone TEXT UNIQUE,
   avatar_url TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Automatically create/sync a profile row when a user signs up via Supabase Auth
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO public.profiles (id, full_name, email, phone)
+  VALUES (
+    NEW.id,
+    COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data ->> 'full_name'), ''), split_part(COALESCE(NEW.email, 'User'), '@', 1)),
+    NULLIF(TRIM(NEW.email), ''),
+    NULLIF(TRIM(COALESCE(NEW.raw_user_meta_data ->> 'phone', NEW.phone)), '')
+  )
+  ON CONFLICT (id) DO UPDATE SET
+    full_name = COALESCE(NULLIF(EXCLUDED.full_name, ''), public.profiles.full_name),
+    email = COALESCE(EXCLUDED.email, public.profiles.email),
+    phone = COALESCE(EXCLUDED.phone, public.profiles.phone),
+    updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
 -- 2. Weddings
 CREATE TABLE IF NOT EXISTS public.weddings (
@@ -40,7 +67,8 @@ CREATE TABLE IF NOT EXISTS public.wedding_members (
   wedding_id UUID NOT NULL REFERENCES public.weddings(id) ON DELETE CASCADE,
   user_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
   name TEXT NOT NULL,
-  phone TEXT NOT NULL,
+  phone TEXT NOT NULL DEFAULT '',
+  email TEXT,
   role TEXT NOT NULL CHECK (role IN ('owner', 'admin', 'event_manager')),
   side TEXT NOT NULL DEFAULT 'joint' CHECK (side IN ('bride', 'groom', 'joint')),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'invited', 'declined')),
@@ -50,6 +78,7 @@ CREATE TABLE IF NOT EXISTS public.wedding_members (
 
 CREATE INDEX IF NOT EXISTS idx_wedding_members_wedding ON public.wedding_members(wedding_id);
 CREATE INDEX IF NOT EXISTS idx_wedding_members_phone ON public.wedding_members(phone);
+CREATE INDEX IF NOT EXISTS idx_wedding_members_user ON public.wedding_members(user_id);
 
 -- 4. Events / Celebrations (Haldi, Mehendi, Sangeet, Wedding, Reception)
 CREATE TABLE IF NOT EXISTS public.events (
@@ -121,16 +150,25 @@ CREATE TABLE IF NOT EXISTS public.guest_parties (
 CREATE INDEX IF NOT EXISTS idx_guest_parties_wedding ON public.guest_parties(wedding_id);
 CREATE INDEX IF NOT EXISTS idx_guest_parties_token ON public.guest_parties(invitation_token);
 
--- 8. Guest Invitations (Admin & Guest Link Metadata / Token Hashes)
+-- 8. Guest Invitations (Guest Token Hashes & Admin Invitation Links)
 CREATE TABLE IF NOT EXISTS public.guest_invitations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   wedding_id UUID NOT NULL REFERENCES public.weddings(id) ON DELETE CASCADE,
   guest_party_id UUID REFERENCES public.guest_parties(id) ON DELETE CASCADE,
   token_hash TEXT UNIQUE NOT NULL,
+  invite_type TEXT NOT NULL DEFAULT 'guest' CHECK (invite_type IN ('guest', 'admin')),
+  invitee_name TEXT,
+  phone TEXT,
+  role TEXT CHECK (role IN ('owner', 'admin', 'event_manager')),
+  side TEXT CHECK (side IN ('bride', 'groom', 'joint')),
+  token TEXT UNIQUE,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'expired', 'revoked')),
   expires_at TIMESTAMPTZ,
   revoked_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE INDEX IF NOT EXISTS idx_guest_invitations_wedding ON public.guest_invitations(wedding_id);
 
 -- 9. Event Guest Access (Which functions a guest household is invited to)
 CREATE TABLE IF NOT EXISTS public.event_guest_access (
@@ -139,6 +177,9 @@ CREATE TABLE IF NOT EXISTS public.event_guest_access (
   event_id UUID NOT NULL REFERENCES public.events(id) ON DELETE CASCADE,
   UNIQUE(guest_party_id, event_id)
 );
+
+CREATE INDEX IF NOT EXISTS idx_event_guest_access_party ON public.event_guest_access(guest_party_id);
+CREATE INDEX IF NOT EXISTS idx_event_guest_access_event ON public.event_guest_access(event_id);
 
 -- 10. Event RSVPs (One consolidated RSVP per household per event)
 CREATE TABLE IF NOT EXISTS public.event_rsvps (
@@ -153,6 +194,7 @@ CREATE TABLE IF NOT EXISTS public.event_rsvps (
 );
 
 CREATE INDEX IF NOT EXISTS idx_event_rsvps_event ON public.event_rsvps(event_id);
+CREATE INDEX IF NOT EXISTS idx_event_rsvps_guest ON public.event_rsvps(guest_party_id);
 
 -- 11. RSVP Individual Attendees & Dietary Preferences
 CREATE TABLE IF NOT EXISTS public.rsvp_attendees (
@@ -176,6 +218,8 @@ CREATE TABLE IF NOT EXISTS public.activity_logs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE INDEX IF NOT EXISTS idx_activity_logs_wedding ON public.activity_logs(wedding_id);
+
 -- ==========================================================
 -- ROW LEVEL SECURITY (RLS) POLICIES
 -- ==========================================================
@@ -186,44 +230,173 @@ ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.event_sections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.announcements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.guest_parties ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.guest_invitations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.event_guest_access ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.event_rsvps ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.rsvp_attendees ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.activity_logs ENABLE ROW LEVEL SECURITY;
 
--- Helper function: checks if authenticated user is an active admin/owner of wedding
+-- Helper function: checks if authenticated user created the wedding or is an active admin/owner
 CREATE OR REPLACE FUNCTION public.is_wedding_admin(target_wedding_id UUID)
 RETURNS BOOLEAN AS $$
   SELECT EXISTS (
+    SELECT 1 FROM public.weddings
+    WHERE id = target_wedding_id
+      AND created_by = auth.uid()
+  )
+  OR EXISTS (
     SELECT 1 FROM public.wedding_members
     WHERE wedding_id = target_wedding_id
-      AND (user_id = auth.uid() OR phone = (auth.jwt() ->> 'phone'))
       AND status = 'active'
+      AND (
+        user_id = auth.uid()
+        OR (email IS NOT NULL AND lower(email) = lower(COALESCE(auth.jwt() ->> 'email', '')))
+      )
   );
-$$ LANGUAGE sql SECURITY DEFINER;
+$$ LANGUAGE sql SECURITY DEFINER STABLE;
 
--- Profiles: users can view/update their own profile
+-- 1. Profiles
+DROP POLICY IF EXISTS "Users manage own profile" ON public.profiles;
 CREATE POLICY "Users manage own profile" ON public.profiles
-  FOR ALL USING (auth.uid() = id);
+  FOR ALL USING (auth.uid() = id) WITH CHECK (auth.uid() = id);
 
--- Weddings: admins/owners can read & update; authenticated users can create
+-- 2. Weddings
+DROP POLICY IF EXISTS "Admins can view their weddings" ON public.weddings;
 CREATE POLICY "Admins can view their weddings" ON public.weddings
   FOR SELECT USING (created_by = auth.uid() OR public.is_wedding_admin(id));
+
+DROP POLICY IF EXISTS "Authenticated users create weddings" ON public.weddings;
 CREATE POLICY "Authenticated users create weddings" ON public.weddings
-  FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);
+  FOR INSERT WITH CHECK (auth.uid() IS NOT NULL AND (created_by IS NULL OR created_by = auth.uid()));
+
+DROP POLICY IF EXISTS "Admins update weddings" ON public.weddings;
 CREATE POLICY "Admins update weddings" ON public.weddings
-  FOR UPDATE USING (public.is_wedding_admin(id));
+  FOR UPDATE USING (public.is_wedding_admin(id)) WITH CHECK (public.is_wedding_admin(id));
 
--- Events, Sections, Announcements: admins manage, invited guests read published
+DROP POLICY IF EXISTS "Owners delete weddings" ON public.weddings;
+CREATE POLICY "Owners delete weddings" ON public.weddings
+  FOR DELETE USING (created_by = auth.uid());
+
+-- 3. Wedding Members
+DROP POLICY IF EXISTS "Admins manage wedding members" ON public.wedding_members;
+CREATE POLICY "Admins manage wedding members" ON public.wedding_members
+  FOR ALL USING (public.is_wedding_admin(wedding_id)) WITH CHECK (public.is_wedding_admin(wedding_id));
+
+-- 4. Events
+DROP POLICY IF EXISTS "Admins manage events" ON public.events;
 CREATE POLICY "Admins manage events" ON public.events
-  FOR ALL USING (public.is_wedding_admin(wedding_id));
-CREATE POLICY "Admins manage announcements" ON public.announcements
-  FOR ALL USING (public.is_wedding_admin(wedding_id));
-CREATE POLICY "Admins manage guest parties" ON public.guest_parties
-  FOR ALL USING (public.is_wedding_admin(wedding_id));
+  FOR ALL USING (public.is_wedding_admin(wedding_id)) WITH CHECK (public.is_wedding_admin(wedding_id));
 
--- Enable Supabase Realtime for live RSVP & Announcement updates
-ALTER PUBLICATION supabase_realtime ADD TABLE public.event_rsvps;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.rsvp_attendees;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.announcements;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.events;
+-- 5. Event Sections
+DROP POLICY IF EXISTS "Admins manage event sections" ON public.event_sections;
+CREATE POLICY "Admins manage event sections" ON public.event_sections
+  FOR ALL USING (
+    EXISTS (
+      SELECT 1 FROM public.events e
+      WHERE e.id = event_sections.event_id AND public.is_wedding_admin(e.wedding_id)
+    )
+  ) WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.events e
+      WHERE e.id = event_sections.event_id AND public.is_wedding_admin(e.wedding_id)
+    )
+  );
+
+-- 6. Announcements
+DROP POLICY IF EXISTS "Admins manage announcements" ON public.announcements;
+CREATE POLICY "Admins manage announcements" ON public.announcements
+  FOR ALL USING (public.is_wedding_admin(wedding_id)) WITH CHECK (public.is_wedding_admin(wedding_id));
+
+-- 7. Guest Parties
+DROP POLICY IF EXISTS "Admins manage guest parties" ON public.guest_parties;
+CREATE POLICY "Admins manage guest parties" ON public.guest_parties
+  FOR ALL USING (public.is_wedding_admin(wedding_id)) WITH CHECK (public.is_wedding_admin(wedding_id));
+
+-- 8. Guest Invitations
+DROP POLICY IF EXISTS "Admins manage guest invitations" ON public.guest_invitations;
+CREATE POLICY "Admins manage guest invitations" ON public.guest_invitations
+  FOR ALL USING (public.is_wedding_admin(wedding_id)) WITH CHECK (public.is_wedding_admin(wedding_id));
+
+-- 9. Event Guest Access
+DROP POLICY IF EXISTS "Admins manage event guest access" ON public.event_guest_access;
+CREATE POLICY "Admins manage event guest access" ON public.event_guest_access
+  FOR ALL USING (
+    EXISTS (
+      SELECT 1 FROM public.guest_parties gp
+      WHERE gp.id = event_guest_access.guest_party_id AND public.is_wedding_admin(gp.wedding_id)
+    )
+  ) WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.guest_parties gp
+      WHERE gp.id = event_guest_access.guest_party_id AND public.is_wedding_admin(gp.wedding_id)
+    )
+  );
+
+-- 10. Event RSVPs
+DROP POLICY IF EXISTS "Admins manage event rsvps" ON public.event_rsvps;
+CREATE POLICY "Admins manage event rsvps" ON public.event_rsvps
+  FOR ALL USING (
+    EXISTS (
+      SELECT 1 FROM public.guest_parties gp
+      WHERE gp.id = event_rsvps.guest_party_id AND public.is_wedding_admin(gp.wedding_id)
+    )
+  ) WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.guest_parties gp
+      WHERE gp.id = event_rsvps.guest_party_id AND public.is_wedding_admin(gp.wedding_id)
+    )
+  );
+
+-- 11. RSVP Attendees
+DROP POLICY IF EXISTS "Admins manage rsvp attendees" ON public.rsvp_attendees;
+CREATE POLICY "Admins manage rsvp attendees" ON public.rsvp_attendees
+  FOR ALL USING (
+    EXISTS (
+      SELECT 1 FROM public.event_rsvps er
+      JOIN public.guest_parties gp ON gp.id = er.guest_party_id
+      WHERE er.id = rsvp_attendees.rsvp_id AND public.is_wedding_admin(gp.wedding_id)
+    )
+  ) WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.event_rsvps er
+      JOIN public.guest_parties gp ON gp.id = er.guest_party_id
+      WHERE er.id = rsvp_attendees.rsvp_id AND public.is_wedding_admin(gp.wedding_id)
+    )
+  );
+
+-- 12. Activity Logs
+DROP POLICY IF EXISTS "Admins view and create activity logs" ON public.activity_logs;
+CREATE POLICY "Admins view and create activity logs" ON public.activity_logs
+  FOR ALL USING (public.is_wedding_admin(wedding_id)) WITH CHECK (public.is_wedding_admin(wedding_id));
+
+-- Enable Supabase Realtime safely for live RSVP, Event, Guest & Announcement updates
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.event_rsvps;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.rsvp_attendees;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.announcements;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.events;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.guest_parties;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.wedding_members;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;

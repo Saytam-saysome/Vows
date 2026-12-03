@@ -49,6 +49,8 @@ export function InvitationsTab({
   const [inviteePhone, setInviteePhone] = useState('');
   const [role, setRole] = useState<UserRole>('admin');
   const [side, setSide] = useState<FamilySide>('bride');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const copyToClipboard = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
@@ -67,52 +69,77 @@ export function InvitationsTab({
     return `${window.location.origin}/?event=${encodeURIComponent(eventId)}`;
   };
 
-  const handleCreateGuestInvitation = () => {
-    if (!guestName.trim() || !guestPhone.trim()) return;
-    const created = weddingStorage.addGuestParty({
-      weddingId: wedding.id,
-      primaryName: guestName.trim(),
-      phone: guestPhone.trim(),
-      maxAttendees: Math.max(1, maxAttendees),
-      notes: guestNotes.trim(),
-      inviteStatus: 'sent',
-      invitedEventIds: selectedEventIds.length > 0 ? selectedEventIds : events.map(e => e.id),
-    });
+  const handleCreateGuestInvitation = async () => {
+    if (!guestName.trim() || !guestPhone.trim() || isSubmitting) return;
+    setIsSubmitting(true);
+    setActionError(null);
+    try {
+      const created = await weddingStorage.addGuestParty({
+        weddingId: wedding.id,
+        primaryName: guestName.trim(),
+        phone: guestPhone.trim(),
+        maxAttendees: Math.max(1, maxAttendees),
+        notes: guestNotes.trim(),
+        inviteStatus: 'sent',
+        invitedEventIds: selectedEventIds.length > 0 ? selectedEventIds : events.map(e => e.id),
+      });
 
-    setNewlyCreatedGuest(created);
-    setGuestName('');
-    setGuestPhone('');
-    setMaxAttendees(2);
-    setGuestNotes('');
-    setIsCreatingGuestInvite(false);
+      setNewlyCreatedGuest(created);
+      setGuestName('');
+      setGuestPhone('');
+      setMaxAttendees(2);
+      setGuestNotes('');
+      setIsCreatingGuestInvite(false);
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to generate guest invitation link.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleCreateAdminInvite = () => {
-    if (!inviteeName.trim() || !inviteePhone.trim()) return;
+  const handleCreateAdminInvite = async () => {
+    if (!inviteeName.trim() || !inviteePhone.trim() || isSubmitting) return;
+    setIsSubmitting(true);
+    setActionError(null);
+    try {
+      await weddingStorage.createAdminInvitation({
+        weddingId: wedding.id,
+        inviteeName: inviteeName.trim(),
+        phone: inviteePhone.trim(),
+        role,
+        side,
+      });
 
-    weddingStorage.createAdminInvitation({
-      weddingId: wedding.id,
-      inviteeName: inviteeName.trim(),
-      phone: inviteePhone.trim(),
-      role,
-      side,
-    });
-
-    setInviteeName('');
-    setInviteePhone('');
-    setIsCreatingAdminInvite(false);
+      setInviteeName('');
+      setInviteePhone('');
+      setIsCreatingAdminInvite(false);
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to generate admin invitation link.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleRevokeAdminInvite = (id: string) => {
-    weddingStorage.revokeAdminInvitation(id);
-    setConfirmRevokeId(null);
+  const handleRevokeAdminInvite = async (id: string) => {
+    setActionError(null);
+    try {
+      await weddingStorage.revokeAdminInvitation(id);
+      setConfirmRevokeId(null);
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to revoke admin invitation.');
+    }
   };
 
-  const handleRegenerateGuestToken = (guestId: string, name: string) => {
-    const randomSlug = Math.floor(1000 + Math.random() * 9000);
-    const cleanName = name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || 'guest';
-    const newToken = `vows_${cleanName}_${randomSlug}`;
-    weddingStorage.updateGuestParty(guestId, { invitationToken: newToken });
+  const handleRegenerateGuestToken = async (guestId: string) => {
+    setActionError(null);
+    try {
+      const updated = await weddingStorage.updateGuestParty(guestId, { regenerateToken: true });
+      if (updated) {
+        setNewlyCreatedGuest(updated);
+      }
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to regenerate guest token.');
+    }
   };
 
   const generateWhatsAppHref = (guest: GuestParty) => {
@@ -172,6 +199,15 @@ export function InvitationsTab({
           </button>
         </div>
       </div>
+
+      {actionError && (
+        <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center justify-between gap-2">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError(null)} className="font-medium underline">
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* ================= GUEST INVITATIONS ================= */}
       {activeSubTab === 'guests' && (
@@ -334,10 +370,11 @@ export function InvitationsTab({
                 <button
                   type="button"
                   onClick={handleCreateGuestInvitation}
-                  className="px-5 py-2 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium flex items-center gap-1.5"
+                  disabled={isSubmitting}
+                  className="px-5 py-2 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] disabled:opacity-60 rounded-xl text-xs font-medium flex items-center gap-1.5"
                 >
                   <Link2 className="w-3.5 h-3.5 text-[#B69A69]" />
-                  <span>Create & Generate Link</span>
+                  <span>{isSubmitting ? 'Creating...' : 'Create & Generate Link'}</span>
                 </button>
               </div>
             </div>
@@ -439,7 +476,7 @@ export function InvitationsTab({
 
                             <button
                               type="button"
-                              onClick={() => handleRegenerateGuestToken(guest.id, guest.primaryName)}
+                              onClick={() => handleRegenerateGuestToken(guest.id)}
                               className="p-1 text-[#81796D] hover:text-[#282622]"
                               title="Regenerate token (invalidates old link)"
                             >
@@ -616,9 +653,10 @@ export function InvitationsTab({
                 <button
                   type="button"
                   onClick={handleCreateAdminInvite}
-                  className="px-5 py-2 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium"
+                  disabled={isSubmitting}
+                  className="px-5 py-2 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] disabled:opacity-60 rounded-xl text-xs font-medium"
                 >
-                  Generate Link
+                  {isSubmitting ? 'Generating...' : 'Generate Link'}
                 </button>
               </div>
             </div>

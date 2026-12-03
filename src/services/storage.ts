@@ -1,7 +1,7 @@
 /**
- * VOWS Wedding Platform Storage & Database Service
- * Unifies Supabase (PostgreSQL + Auth + Realtime) when configured,
- * with Express Server File-Backed DB (/api/state) + localStorage reactive cache.
+ * VOWS Wedding Platform Database Service
+ * Direct PostgreSQL + Auth + Realtime synchronization via Supabase & Express API.
+ * Uses strictly in-memory reactive state hydrated from Supabase PostgreSQL (no localStorage or JSON).
  */
 
 import {
@@ -17,39 +17,59 @@ import {
   UserProfile,
   UserRole,
   FamilySide,
-  EventType
+  EventType,
 } from '../types/wedding';
 
 import {
-  INITIAL_WEDDINGS,
-  INITIAL_MEMBERS,
-  INITIAL_EVENTS,
-  INITIAL_EVENT_SECTIONS,
-  INITIAL_ANNOUNCEMENTS,
-  INITIAL_GUEST_PARTIES,
-  INITIAL_RSVPS,
-  INITIAL_ADMIN_INVITATIONS,
-  INITIAL_ACTIVITY_LOGS
-} from '../data/initialData';
+  supabase,
+  isSupabaseConfigured,
+  getAccessToken,
+  signOutSupabase,
+} from '../lib/supabase';
 
-import { supabase, isSupabaseConfigured, signOutSupabase } from '../lib/supabase';
+export interface ServerHealthStatus {
+  status: 'ok' | 'unconfigured' | 'error';
+  supabaseUrlConfigured: boolean;
+  serviceRoleConfigured: boolean;
+  databaseConnected: boolean;
+  error?: string;
+}
 
-const STORAGE_KEYS = {
-  USER: 'vows_auth_user',
-  WEDDINGS: 'vows_weddings',
-  MEMBERS: 'vows_members',
-  EVENTS: 'vows_events',
-  SECTIONS: 'vows_sections',
-  ANNOUNCEMENTS: 'vows_announcements',
-  GUEST_PARTIES: 'vows_guest_parties',
-  RSVPS: 'vows_rsvps',
-  ADMIN_INVITATIONS: 'vows_admin_invitations',
-  LOGS: 'vows_activity_logs',
-  ACTIVE_WEDDING_ID: 'vows_active_wedding_id',
-};
+export interface GuestInviteBundle {
+  guestParty: GuestParty;
+  wedding: Wedding;
+  events: WeddingEvent[];
+  sections: EventSection[];
+  announcements: Announcement[];
+  rsvps: EventRSVP[];
+  phoneLast4?: string;
+}
+
+export interface PublicEventBundle {
+  event: WeddingEvent;
+  wedding: Wedding;
+  sections: EventSection[];
+  announcements: Announcement[];
+}
 
 class WeddingStorageService {
-  private isHydrating = false;
+  private currentUser: UserProfile | null = null;
+  private activeWeddingId = '';
+  private weddings: Wedding[] = [];
+  private members: WeddingMember[] = [];
+  private events: WeddingEvent[] = [];
+  private sections: EventSection[] = [];
+  private announcements: Announcement[] = [];
+  private guestParties: GuestParty[] = [];
+  private rsvps: EventRSVP[] = [];
+  private adminInvitations: AdminInvitation[] = [];
+  private activityLogs: ActivityLog[] = [];
+
+  private initialized = false;
+  private authListenerAttached = false;
+  private realtimeUnsubscribe: (() => void) | null = null;
+  private loadingState = false;
+  private lastSyncError: string | null = null;
 
   private notifyListeners() {
     if (typeof window !== 'undefined') {
@@ -57,200 +77,236 @@ class WeddingStorageService {
     }
   }
 
-  private async syncToServer() {
-    if (typeof window === 'undefined' || this.isHydrating) return;
+  private clearWorkspaceData() {
+    this.weddings = [];
+    this.members = [];
+    this.events = [];
+    this.sections = [];
+    this.announcements = [];
+    this.guestParties = [];
+    this.rsvps = [];
+    this.adminInvitations = [];
+    this.activityLogs = [];
+    this.activeWeddingId = '';
+  }
+
+  private async authedFetch<T = any>(url: string, options: RequestInit = {}): Promise<T> {
+    const token = await getAccessToken();
+    if (!token) {
+      throw new Error('Authentication required. Please sign in.');
+    }
+
+    const headers = new Headers(options.headers);
+    headers.set('Authorization', `Bearer ${token}`);
+    if (options.body && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json');
+    }
+
+    const res = await fetch(url, { ...options, headers });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data?.error || `Request failed (${res.status})`);
+    }
+    return data as T;
+  }
+
+  private async publicFetch<T = any>(url: string, options: RequestInit = {}): Promise<T> {
+    const headers = new Headers(options.headers);
+    if (options.body && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json');
+    }
+    const res = await fetch(url, { ...options, headers });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data?.error || `Request failed (${res.status})`);
+    }
+    return data as T;
+  }
+
+  private attachRealtime() {
+    if (!supabase || this.realtimeUnsubscribe) return;
+
+    const channel = supabase
+      .channel('vows_db_changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'event_rsvps' }, () => {
+        if (this.currentUser) this.refreshState();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'rsvp_attendees' }, () => {
+        if (this.currentUser) this.refreshState();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'announcements' }, () => {
+        if (this.currentUser) this.refreshState();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, () => {
+        if (this.currentUser) this.refreshState();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'guest_parties' }, () => {
+        if (this.currentUser) this.refreshState();
+      })
+      .subscribe();
+
+    this.realtimeUnsubscribe = () => {
+      supabase?.removeChannel(channel);
+      this.realtimeUnsubscribe = null;
+    };
+  }
+
+  public isInitialized(): boolean {
+    return this.initialized;
+  }
+
+  public isLoading(): boolean {
+    return this.loadingState;
+  }
+
+  public getLastError(): string | null {
+    return this.lastSyncError;
+  }
+
+  public async checkHealth(): Promise<ServerHealthStatus> {
     try {
-      const payload = {
-        weddings: this.getWeddings(),
-        members: this.getAllMembers(),
-        events: this.getAllEvents(),
-        sections: this.getAllSections(),
-        announcements: this.getAllAnnouncements(),
-        guestParties: this.getAllGuestParties(),
-        rsvps: this.getRSVPs(),
-        adminInvitations: this.getAllAdminInvitations(),
-        activityLogs: this.getAllActivityLogs(),
-      };
-      await fetch('/api/state', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+      const res = await fetch('/api/health');
+      return (await res.json()) as ServerHealthStatus;
     } catch {
-      // Offline / static build fallback
+      return {
+        status: 'error',
+        supabaseUrlConfigured: isSupabaseConfigured,
+        serviceRoleConfigured: false,
+        databaseConnected: false,
+        error: 'Unable to reach application server',
+      };
     }
   }
 
-  // --- Initialize Storage & Hydrate from Backend/Supabase ---
-  public async initialize() {
+  // --- Initialize Storage & Hydrate from Supabase ---
+  public async initialize(): Promise<void> {
     if (typeof window === 'undefined') return;
 
-    if (!localStorage.getItem(STORAGE_KEYS.WEDDINGS)) {
-      this.seedLocalDataOnly();
+    if (isSupabaseConfigured && supabase && !this.authListenerAttached) {
+      this.authListenerAttached = true;
+      supabase.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_OUT' || !session?.user) {
+          this.currentUser = null;
+          this.clearWorkspaceData();
+          this.realtimeUnsubscribe?.();
+          this.notifyListeners();
+        } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+          this.refreshState();
+        }
+      });
     }
 
-    // Hydrate from Express /api/state so links across tabs always have fresh data
-    try {
-      const res = await fetch('/api/state');
-      if (res.ok) {
-        const remote = await res.json();
-        this.isHydrating = true;
-        if (Array.isArray(remote.weddings)) localStorage.setItem(STORAGE_KEYS.WEDDINGS, JSON.stringify(remote.weddings));
-        if (Array.isArray(remote.members)) localStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(remote.members));
-        if (Array.isArray(remote.events)) localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(remote.events));
-        if (Array.isArray(remote.sections)) localStorage.setItem(STORAGE_KEYS.SECTIONS, JSON.stringify(remote.sections));
-        if (Array.isArray(remote.announcements)) localStorage.setItem(STORAGE_KEYS.ANNOUNCEMENTS, JSON.stringify(remote.announcements));
-        if (Array.isArray(remote.guestParties)) localStorage.setItem(STORAGE_KEYS.GUEST_PARTIES, JSON.stringify(remote.guestParties));
-        if (Array.isArray(remote.rsvps)) localStorage.setItem(STORAGE_KEYS.RSVPS, JSON.stringify(remote.rsvps));
-        if (Array.isArray(remote.adminInvitations)) localStorage.setItem(STORAGE_KEYS.ADMIN_INVITATIONS, JSON.stringify(remote.adminInvitations));
-        if (Array.isArray(remote.activityLogs)) localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(remote.activityLogs));
-        this.isHydrating = false;
-        this.notifyListeners();
-      }
-    } catch {
-      this.isHydrating = false;
-    }
-
-    // If Supabase is configured, check active Supabase Auth session
     if (isSupabaseConfigured && supabase) {
       const { data } = await supabase.auth.getSession();
       if (data.session?.user) {
-        const u = data.session.user;
-        const existing = this.getCurrentUser();
-        if (!existing) {
-          this.setCurrentUser({
-            id: u.id,
-            fullName: (u.user_metadata?.full_name as string) || 'Couple Member',
-            phone: u.phone || '+91',
-            createdAt: u.created_at,
-          });
-        }
+        await this.refreshState();
+        this.attachRealtime();
       }
     }
-  }
 
-  private seedLocalDataOnly() {
-    localStorage.setItem(STORAGE_KEYS.WEDDINGS, JSON.stringify(INITIAL_WEDDINGS));
-    localStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(INITIAL_MEMBERS));
-    localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(INITIAL_EVENTS));
-    localStorage.setItem(STORAGE_KEYS.SECTIONS, JSON.stringify(INITIAL_EVENT_SECTIONS));
-    localStorage.setItem(STORAGE_KEYS.ANNOUNCEMENTS, JSON.stringify(INITIAL_ANNOUNCEMENTS));
-    localStorage.setItem(STORAGE_KEYS.GUEST_PARTIES, JSON.stringify(INITIAL_GUEST_PARTIES));
-    localStorage.setItem(STORAGE_KEYS.RSVPS, JSON.stringify(INITIAL_RSVPS));
-    localStorage.setItem(STORAGE_KEYS.ADMIN_INVITATIONS, JSON.stringify(INITIAL_ADMIN_INVITATIONS));
-    localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(INITIAL_ACTIVITY_LOGS));
-    localStorage.setItem(STORAGE_KEYS.ACTIVE_WEDDING_ID, INITIAL_WEDDINGS[0].id);
-  }
-
-  public async resetToDefaults() {
-    this.seedLocalDataOnly();
-    try {
-      await fetch('/api/reset', { method: 'POST' });
-    } catch {
-      // ignore
-    }
+    this.initialized = true;
     this.notifyListeners();
   }
 
-  // --- User Profile & Auth Session (Starts Logged Out!) ---
+  public async refreshState(): Promise<void> {
+    const token = await getAccessToken();
+    if (!token) {
+      this.currentUser = null;
+      this.clearWorkspaceData();
+      this.notifyListeners();
+      return;
+    }
+
+    this.loadingState = true;
+    this.lastSyncError = null;
+    this.notifyListeners();
+
+    try {
+      const remote = await this.authedFetch<any>('/api/state');
+      if (remote.profile) this.currentUser = remote.profile;
+      this.weddings = Array.isArray(remote.weddings) ? remote.weddings : [];
+      this.members = Array.isArray(remote.members) ? remote.members : [];
+      this.events = Array.isArray(remote.events) ? remote.events : [];
+      this.sections = Array.isArray(remote.sections) ? remote.sections : [];
+      this.announcements = Array.isArray(remote.announcements) ? remote.announcements : [];
+      this.guestParties = Array.isArray(remote.guestParties) ? remote.guestParties : [];
+      this.rsvps = Array.isArray(remote.rsvps) ? remote.rsvps : [];
+      this.adminInvitations = Array.isArray(remote.adminInvitations) ? remote.adminInvitations : [];
+      this.activityLogs = Array.isArray(remote.activityLogs) ? remote.activityLogs : [];
+
+      if (!this.activeWeddingId || !this.weddings.some(w => w.id === this.activeWeddingId)) {
+        this.activeWeddingId = this.weddings[0]?.id || '';
+      }
+
+      this.attachRealtime();
+    } catch (err: any) {
+      this.lastSyncError = err?.message || 'Failed to sync state from Supabase';
+      console.error('Supabase sync error:', err);
+    } finally {
+      this.loadingState = false;
+      this.notifyListeners();
+    }
+  }
+
+  public async syncProfile(fullName?: string, phone?: string): Promise<UserProfile | null> {
+    const data = await this.authedFetch<{ profile: UserProfile }>('/api/profile/sync', {
+      method: 'POST',
+      body: JSON.stringify({ fullName, phone }),
+    });
+    this.currentUser = data.profile;
+    await this.refreshState();
+    return data.profile;
+  }
+
+  // --- Auth Session ---
   public getCurrentUser(): UserProfile | null {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEYS.USER);
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
+    return this.currentUser;
   }
 
-  public setCurrentUser(user: UserProfile | null) {
-    if (user) {
-      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
-    } else {
-      localStorage.removeItem(STORAGE_KEYS.USER);
-    }
-    this.notifyListeners();
-  }
-
-  public async logout() {
-    localStorage.removeItem(STORAGE_KEYS.USER);
+  public async logout(): Promise<void> {
+    this.currentUser = null;
+    this.clearWorkspaceData();
+    this.realtimeUnsubscribe?.();
     await signOutSupabase();
     this.notifyListeners();
   }
 
-  public loginOrRegisterUser(fullName: string, phone: string, explicitId?: string): UserProfile {
-    const cleanPhone = phone.replace(/\D/g, '');
-    // Check if matches any existing member
-    const allMembers = this.getAllMembers();
-    const matchedMember = allMembers.find(m => m.phone.replace(/\D/g, '').endsWith(cleanPhone.slice(-8)));
-
-    const profile: UserProfile = {
-      id: explicitId || matchedMember?.userId || `usr_${cleanPhone.slice(-8) || Date.now()}`,
-      fullName: fullName.trim() || matchedMember?.name || 'Wedding Planner',
-      phone: phone.trim(),
-      createdAt: new Date().toISOString(),
-    };
-
-    this.setCurrentUser(profile);
-
-    // Sync profile to Supabase if configured
-    if (isSupabaseConfigured && supabase) {
-      supabase
-        .from('profiles')
-        .upsert({
-          id: profile.id,
-          full_name: profile.fullName,
-          phone: profile.phone,
-        })
-        .then(() => {});
-    }
-
-    return profile;
-  }
-
   // --- Active Wedding ---
   public getActiveWeddingId(): string {
-    return localStorage.getItem(STORAGE_KEYS.ACTIVE_WEDDING_ID) || this.getWeddings()[0]?.id || INITIAL_WEDDINGS[0].id;
+    return this.activeWeddingId || this.weddings[0]?.id || '';
   }
 
   public setActiveWeddingId(id: string) {
-    localStorage.setItem(STORAGE_KEYS.ACTIVE_WEDDING_ID, id);
+    this.activeWeddingId = id;
     this.notifyListeners();
   }
 
   // --- Weddings ---
   public getWeddings(): Wedding[] {
-    try {
-      const data = localStorage.getItem(STORAGE_KEYS.WEDDINGS);
-      return data ? JSON.parse(data) : INITIAL_WEDDINGS;
-    } catch {
-      return INITIAL_WEDDINGS;
-    }
+    return this.weddings;
   }
 
   public getWeddingsForUser(user: UserProfile): Wedding[] {
-    const weddings = this.getWeddings();
-    const members = this.getAllMembers();
-    const cleanPhone = user.phone.replace(/\D/g, '').slice(-8);
-
+    const cleanPhone = (user.phone || '').replace(/\D/g, '').slice(-8);
     const userWeddingIds = new Set(
-      members
+      this.members
         .filter(
           m =>
             m.userId === user.id ||
-            (cleanPhone && m.phone.replace(/\D/g, '').endsWith(cleanPhone))
+            (user.email && m.email && m.email.toLowerCase() === user.email.toLowerCase()) ||
+            (cleanPhone.length >= 8 && m.phone.replace(/\D/g, '').endsWith(cleanPhone))
         )
         .map(m => m.weddingId)
     );
 
-    const ownedOrMember = weddings.filter(w => w.createdBy === user.id || userWeddingIds.has(w.id));
-    return ownedOrMember;
+    return this.weddings.filter(w => w.createdBy === user.id || userWeddingIds.has(w.id));
   }
 
   public getWeddingById(id: string): Wedding | undefined {
-    return this.getWeddings().find(w => w.id === id);
+    return this.weddings.find(w => w.id === id);
   }
 
-  public createWedding(weddingData: {
+  public async createWedding(weddingData: {
     brideName: string;
     groomName: string;
     title: string;
@@ -259,249 +315,174 @@ class WeddingStorageService {
     coverImage?: string;
     story?: string;
     events?: { name: string; type: EventType; date: string; time: string; venue: string }[];
-  }): Wedding {
-    const weddings = this.getWeddings();
-    const currentUser = this.getCurrentUser() || {
-      id: `usr_${Date.now()}`,
-      fullName: weddingData.brideName,
-      phone: '+91 98000 00000',
-      createdAt: new Date().toISOString(),
-    };
-
-    const newId = `wed_${Date.now()}`;
-    const newWedding: Wedding = {
-      id: newId,
-      title: weddingData.title || `The Wedding of ${weddingData.brideName} & ${weddingData.groomName}`,
-      brideName: weddingData.brideName,
-      groomName: weddingData.groomName,
-      weddingDate: weddingData.weddingDate,
-      location: weddingData.location,
-      venueCity: weddingData.location.split(',')[1]?.trim() || weddingData.location,
-      coverImage: weddingData.coverImage || '/src/assets/images/vows_hero_wedding_1794475510365.jpg',
-      story: weddingData.story || 'A celebration of love, family, and lifelong beginnings.',
-      status: 'planning',
-      createdBy: currentUser.id,
-      createdAt: new Date().toISOString(),
-    };
-
-    weddings.unshift(newWedding);
-    localStorage.setItem(STORAGE_KEYS.WEDDINGS, JSON.stringify(weddings));
-
-    this.addMember({
-      weddingId: newId,
-      userId: currentUser.id,
-      name: currentUser.fullName,
-      phone: currentUser.phone,
-      role: 'owner',
-      side: 'joint',
-      status: 'active',
-      invitedAt: new Date().toISOString(),
-      joinedAt: new Date().toISOString(),
+  }): Promise<Wedding> {
+    const res = await this.authedFetch<{
+      wedding: Wedding;
+      member: WeddingMember;
+      events: WeddingEvent[];
+    }>('/api/weddings', {
+      method: 'POST',
+      body: JSON.stringify(weddingData),
     });
 
-    if (weddingData.events && weddingData.events.length > 0) {
-      weddingData.events.forEach((evt, idx) => {
-        this.createEvent({
-          weddingId: newId,
-          name: evt.name,
-          type: evt.type,
-          date: evt.date || weddingData.weddingDate,
-          startTime: evt.time || '10:00 AM',
-          endTime: '02:00 PM',
-          venueName: evt.venue || weddingData.location,
-          venueAddress: weddingData.location,
-          coverImage: this.getCoverForEventType(evt.type),
-          dressCode: 'Festive Indian Ethnic',
-          isPublished: true,
-          sortOrder: idx + 1,
-        });
-      });
-    }
-
-    this.logActivity(newId, currentUser.fullName, 'Created Wedding', `Created new wedding: ${newWedding.title}`);
-    this.setActiveWeddingId(newId);
-    this.syncToServer();
-    this.notifyListeners();
-    return newWedding;
+    this.weddings = [res.wedding, ...this.weddings];
+    if (res.member) this.members = [...this.members, res.member];
+    if (Array.isArray(res.events)) this.events = [...this.events, ...res.events];
+    this.activeWeddingId = res.wedding.id;
+    await this.refreshState();
+    return res.wedding;
   }
 
-  public updateWedding(id: string, updates: Partial<Wedding>): Wedding | null {
-    const weddings = this.getWeddings();
-    const idx = weddings.findIndex(w => w.id === id);
-    if (idx === -1) return null;
-    weddings[idx] = { ...weddings[idx], ...updates };
-    localStorage.setItem(STORAGE_KEYS.WEDDINGS, JSON.stringify(weddings));
-    this.syncToServer();
+  public async updateWedding(id: string, updates: Partial<Wedding>): Promise<Wedding | null> {
+    const res = await this.authedFetch<{ wedding: Wedding }>(`/api/weddings/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+    const idx = this.weddings.findIndex(w => w.id === id);
+    if (idx >= 0) this.weddings[idx] = res.wedding;
+    else this.weddings.push(res.wedding);
     this.notifyListeners();
-    return weddings[idx];
+    return res.wedding;
   }
 
   // --- Members / Roles ---
-  private getAllMembers(): WeddingMember[] {
-    try {
-      const data = localStorage.getItem(STORAGE_KEYS.MEMBERS);
-      return data ? JSON.parse(data) : INITIAL_MEMBERS;
-    } catch {
-      return INITIAL_MEMBERS;
-    }
-  }
-
   public getMembers(weddingId: string): WeddingMember[] {
-    return this.getAllMembers().filter(m => m.weddingId === weddingId);
+    return this.members.filter(m => m.weddingId === weddingId);
   }
 
-  public addMember(member: Omit<WeddingMember, 'id'>): WeddingMember {
-    const all = this.getAllMembers();
-    const newMember: WeddingMember = {
-      ...member,
-      id: `mem_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-    };
-    all.push(newMember);
-    localStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(all));
-    this.syncToServer();
+  public async addMember(member: {
+    weddingId: string;
+    name: string;
+    phone: string;
+    email?: string;
+    role: UserRole;
+    side: FamilySide;
+  }): Promise<WeddingMember> {
+    const res = await this.authedFetch<{ member: WeddingMember }>(
+      `/api/weddings/${encodeURIComponent(member.weddingId)}/members`,
+      {
+        method: 'POST',
+        body: JSON.stringify(member),
+      }
+    );
+    this.members = [...this.members, res.member];
     this.notifyListeners();
-    return newMember;
+    return res.member;
   }
 
-  public updateMemberRole(memberId: string, role: UserRole): boolean {
-    const all = this.getAllMembers();
-    const idx = all.findIndex(m => m.id === memberId);
-    if (idx === -1) return false;
-    all[idx].role = role;
-    localStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(all));
-    this.syncToServer();
+  public async updateMemberRole(memberId: string, role: UserRole): Promise<boolean> {
+    const res = await this.authedFetch<{ member: WeddingMember }>(`/api/members/${encodeURIComponent(memberId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    });
+    const idx = this.members.findIndex(m => m.id === memberId);
+    if (idx >= 0) this.members[idx] = res.member;
     this.notifyListeners();
     return true;
   }
 
-  public removeMember(memberId: string): boolean {
-    const all = this.getAllMembers().filter(m => m.id !== memberId);
-    localStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(all));
-    this.syncToServer();
+  public async removeMember(memberId: string): Promise<boolean> {
+    await this.authedFetch(`/api/members/${encodeURIComponent(memberId)}`, {
+      method: 'DELETE',
+    });
+    this.members = this.members.filter(m => m.id !== memberId);
     this.notifyListeners();
     return true;
   }
 
   // --- Events ---
-  private getAllEvents(): WeddingEvent[] {
-    try {
-      const data = localStorage.getItem(STORAGE_KEYS.EVENTS);
-      return data ? JSON.parse(data) : INITIAL_EVENTS;
-    } catch {
-      return INITIAL_EVENTS;
-    }
-  }
-
   public getEvents(weddingId: string): WeddingEvent[] {
-    return this.getAllEvents()
+    return this.events
       .filter(e => e.weddingId === weddingId)
       .sort((a, b) => a.sortOrder - b.sortOrder);
   }
 
   public getEventById(eventId: string): WeddingEvent | undefined {
-    return this.getAllEvents().find(e => e.id === eventId);
+    return this.events.find(e => e.id === eventId);
   }
 
-  public createEvent(eventData: Omit<WeddingEvent, 'id'>): WeddingEvent {
-    const all = this.getAllEvents();
-    const newEvent: WeddingEvent = {
-      ...eventData,
-      id: `evt_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-    };
-    all.push(newEvent);
-    localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(all));
-    const userName = this.getCurrentUser()?.fullName || 'Couple';
-    this.logActivity(eventData.weddingId, userName, 'Added Event', `Created new event: ${newEvent.name}`);
-    this.syncToServer();
+  public async createEvent(eventData: Omit<WeddingEvent, 'id'>): Promise<WeddingEvent> {
+    const res = await this.authedFetch<{ event: WeddingEvent }>(
+      `/api/weddings/${encodeURIComponent(eventData.weddingId)}/events`,
+      {
+        method: 'POST',
+        body: JSON.stringify(eventData),
+      }
+    );
+    this.events = [...this.events, res.event];
     this.notifyListeners();
-    return newEvent;
+    return res.event;
   }
 
-  public updateEvent(eventId: string, updates: Partial<WeddingEvent>): WeddingEvent | null {
-    const all = this.getAllEvents();
-    const idx = all.findIndex(e => e.id === eventId);
-    if (idx === -1) return null;
-    all[idx] = { ...all[idx], ...updates };
-    localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(all));
-    this.syncToServer();
+  public async updateEvent(eventId: string, updates: Partial<WeddingEvent>): Promise<WeddingEvent | null> {
+    const res = await this.authedFetch<{ event: WeddingEvent }>(`/api/events/${encodeURIComponent(eventId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+    const idx = this.events.findIndex(e => e.id === eventId);
+    if (idx >= 0) this.events[idx] = res.event;
     this.notifyListeners();
-    return all[idx];
+    return res.event;
   }
 
-  public deleteEvent(eventId: string): boolean {
-    const existing = this.getAllEvents();
-    const target = existing.find(e => e.id === eventId);
-    const remaining = existing.filter(e => e.id !== eventId);
-    localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(remaining));
-    if (target) {
-      const userName = this.getCurrentUser()?.fullName || 'Admin';
-      this.logActivity(target.weddingId, userName, 'Deleted Event', `Removed event: ${target.name}`);
-    }
-    this.syncToServer();
+  public async deleteEvent(eventId: string): Promise<boolean> {
+    await this.authedFetch(`/api/events/${encodeURIComponent(eventId)}`, {
+      method: 'DELETE',
+    });
+    this.events = this.events.filter(e => e.id !== eventId);
+    this.sections = this.sections.filter(s => s.eventId !== eventId);
+    this.rsvps = this.rsvps.filter(r => r.eventId !== eventId);
+    this.guestParties = this.guestParties.map(g => ({
+      ...g,
+      invitedEventIds: g.invitedEventIds.filter(id => id !== eventId),
+    }));
     this.notifyListeners();
     return true;
   }
 
   // --- Event Sections ---
-  private getAllSections(): EventSection[] {
-    try {
-      const data = localStorage.getItem(STORAGE_KEYS.SECTIONS);
-      return data ? JSON.parse(data) : INITIAL_EVENT_SECTIONS;
-    } catch {
-      return INITIAL_EVENT_SECTIONS;
-    }
-  }
-
   public getSections(eventId: string): EventSection[] {
-    return this.getAllSections()
+    return this.sections
       .filter(s => s.eventId === eventId)
       .sort((a, b) => a.sortOrder - b.sortOrder);
   }
 
-  public addSection(section: Omit<EventSection, 'id'>): EventSection {
-    const all = this.getAllSections();
-    const newSection: EventSection = {
-      ...section,
-      id: `sec_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-    };
-    all.push(newSection);
-    localStorage.setItem(STORAGE_KEYS.SECTIONS, JSON.stringify(all));
-    this.syncToServer();
+  public async addSection(section: Omit<EventSection, 'id'>): Promise<EventSection> {
+    const res = await this.authedFetch<{ section: EventSection }>(
+      `/api/events/${encodeURIComponent(section.eventId)}/sections`,
+      {
+        method: 'POST',
+        body: JSON.stringify(section),
+      }
+    );
+    this.sections = [...this.sections, res.section];
     this.notifyListeners();
-    return newSection;
+    return res.section;
   }
 
-  public updateSection(sectionId: string, updates: Partial<EventSection>): EventSection | null {
-    const all = this.getAllSections();
-    const idx = all.findIndex(s => s.id === sectionId);
-    if (idx === -1) return null;
-    all[idx] = { ...all[idx], ...updates };
-    localStorage.setItem(STORAGE_KEYS.SECTIONS, JSON.stringify(all));
-    this.syncToServer();
+  public async updateSection(sectionId: string, updates: Partial<EventSection>): Promise<EventSection | null> {
+    const res = await this.authedFetch<{ section: EventSection }>(`/api/sections/${encodeURIComponent(sectionId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+    const idx = this.sections.findIndex(s => s.id === sectionId);
+    if (idx >= 0) this.sections[idx] = res.section;
     this.notifyListeners();
-    return all[idx];
+    return res.section;
   }
 
-  public deleteSection(sectionId: string): boolean {
-    const remaining = this.getAllSections().filter(s => s.id !== sectionId);
-    localStorage.setItem(STORAGE_KEYS.SECTIONS, JSON.stringify(remaining));
-    this.syncToServer();
+  public async deleteSection(sectionId: string): Promise<boolean> {
+    await this.authedFetch(`/api/sections/${encodeURIComponent(sectionId)}`, {
+      method: 'DELETE',
+    });
+    this.sections = this.sections.filter(s => s.id !== sectionId);
     this.notifyListeners();
     return true;
   }
 
   // --- Announcements ---
-  private getAllAnnouncements(): Announcement[] {
-    try {
-      const data = localStorage.getItem(STORAGE_KEYS.ANNOUNCEMENTS);
-      return data ? JSON.parse(data) : INITIAL_ANNOUNCEMENTS;
-    } catch {
-      return INITIAL_ANNOUNCEMENTS;
-    }
-  }
-
   public getAnnouncements(weddingId: string): Announcement[] {
-    return this.getAllAnnouncements()
+    return this.announcements
       .filter(a => a.weddingId === weddingId)
       .sort((a, b) => {
         if (a.priority === 'pinned' && b.priority !== 'pinned') return -1;
@@ -510,197 +491,177 @@ class WeddingStorageService {
       });
   }
 
-  public createAnnouncement(annData: Omit<Announcement, 'id' | 'createdAt'>): Announcement {
-    const all = this.getAllAnnouncements();
-    const newAnn: Announcement = {
-      ...annData,
-      id: `ann_${Date.now()}_${Math.random().toString(36).substring(2, 5)}`,
-      createdAt: new Date().toISOString(),
-    };
-    all.unshift(newAnn);
-    localStorage.setItem(STORAGE_KEYS.ANNOUNCEMENTS, JSON.stringify(all));
-    this.logActivity(annData.weddingId, annData.authorName, 'Published Announcement', annData.title);
-    this.syncToServer();
+  public async createAnnouncement(annData: Omit<Announcement, 'id' | 'createdAt'>): Promise<Announcement> {
+    const res = await this.authedFetch<{ announcement: Announcement }>(
+      `/api/weddings/${encodeURIComponent(annData.weddingId)}/announcements`,
+      {
+        method: 'POST',
+        body: JSON.stringify(annData),
+      }
+    );
+    this.announcements = [res.announcement, ...this.announcements];
     this.notifyListeners();
-    return newAnn;
+    return res.announcement;
   }
 
-  public updateAnnouncement(annId: string, updates: Partial<Announcement>): Announcement | null {
-    const all = this.getAllAnnouncements();
-    const idx = all.findIndex(a => a.id === annId);
-    if (idx === -1) return null;
-    all[idx] = { ...all[idx], ...updates };
-    localStorage.setItem(STORAGE_KEYS.ANNOUNCEMENTS, JSON.stringify(all));
-    this.syncToServer();
+  public async updateAnnouncement(annId: string, updates: Partial<Announcement>): Promise<Announcement | null> {
+    const res = await this.authedFetch<{ announcement: Announcement }>(
+      `/api/announcements/${encodeURIComponent(annId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(updates),
+      }
+    );
+    const idx = this.announcements.findIndex(a => a.id === annId);
+    if (idx >= 0) this.announcements[idx] = res.announcement;
     this.notifyListeners();
-    return all[idx];
+    return res.announcement;
   }
 
-  public toggleAnnouncementPin(annId: string): boolean {
-    const all = this.getAllAnnouncements();
-    const idx = all.findIndex(a => a.id === annId);
-    if (idx === -1) return false;
-    all[idx].priority = all[idx].priority === 'pinned' ? 'normal' : 'pinned';
-    localStorage.setItem(STORAGE_KEYS.ANNOUNCEMENTS, JSON.stringify(all));
-    this.syncToServer();
-    this.notifyListeners();
+  public async toggleAnnouncementPin(annId: string): Promise<boolean> {
+    const existing = this.announcements.find(a => a.id === annId);
+    if (!existing) return false;
+    const nextPriority = existing.priority === 'pinned' ? 'normal' : 'pinned';
+    await this.updateAnnouncement(annId, { priority: nextPriority });
     return true;
   }
 
-  public deleteAnnouncement(annId: string): boolean {
-    const all = this.getAllAnnouncements();
-    const target = all.find(a => a.id === annId);
-    const remaining = all.filter(a => a.id !== annId);
-    localStorage.setItem(STORAGE_KEYS.ANNOUNCEMENTS, JSON.stringify(remaining));
-    if (target) {
-      const userName = this.getCurrentUser()?.fullName || 'Admin';
-      this.logActivity(target.weddingId, userName, 'Deleted Announcement', `Removed: ${target.title}`);
-    }
-    if (typeof window !== 'undefined') {
-      fetch(`/api/announcements/${encodeURIComponent(annId)}`, { method: 'DELETE' }).catch(() => {});
-    }
-    this.syncToServer();
+  public async deleteAnnouncement(annId: string): Promise<boolean> {
+    await this.authedFetch(`/api/announcements/${encodeURIComponent(annId)}`, {
+      method: 'DELETE',
+    });
+    this.announcements = this.announcements.filter(a => a.id !== annId);
     this.notifyListeners();
     return true;
   }
 
   // --- Guest Parties ---
   public getAllGuestParties(): GuestParty[] {
-    try {
-      const data = localStorage.getItem(STORAGE_KEYS.GUEST_PARTIES);
-      return data ? JSON.parse(data) : INITIAL_GUEST_PARTIES;
-    } catch {
-      return INITIAL_GUEST_PARTIES;
-    }
+    return this.guestParties;
   }
 
   public getGuestParties(weddingId: string): GuestParty[] {
-    return this.getAllGuestParties().filter(g => g.weddingId === weddingId);
+    return this.guestParties.filter(g => g.weddingId === weddingId);
   }
 
   public getGuestPartyByToken(token: string): GuestParty | undefined {
-    return this.getAllGuestParties().find(g => g.invitationToken === token);
+    return this.guestParties.find(g => g.invitationToken === token);
   }
 
-  public getGuestPartyByPhone(phone: string, weddingId?: string): GuestParty | undefined {
-    const all = this.getAllGuestParties();
-    const clean = phone.replace(/\D/g, '');
-    if (!clean) return undefined;
-    return all.find(g => {
-      const gClean = g.phone.replace(/\D/g, '');
-      const match = gClean.endsWith(clean.slice(-8)) || clean.endsWith(gClean.slice(-8));
-      return weddingId ? match && g.weddingId === weddingId : match;
+  public async addGuestParty(
+    guestData: Omit<GuestParty, 'id' | 'invitationToken' | 'createdAt'>
+  ): Promise<GuestParty> {
+    const res = await this.authedFetch<{ guestParty: GuestParty }>(
+      `/api/weddings/${encodeURIComponent(guestData.weddingId)}/guests`,
+      {
+        method: 'POST',
+        body: JSON.stringify(guestData),
+      }
+    );
+    this.guestParties = [...this.guestParties, res.guestParty];
+    this.notifyListeners();
+    return res.guestParty;
+  }
+
+  public async updateGuestParty(
+    guestId: string,
+    updates: Partial<GuestParty> & { regenerateToken?: boolean }
+  ): Promise<GuestParty | null> {
+    const res = await this.authedFetch<{ guestParty: GuestParty }>(
+      `/api/guests/${encodeURIComponent(guestId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(updates),
+      }
+    );
+    const idx = this.guestParties.findIndex(g => g.id === guestId);
+    if (idx >= 0) this.guestParties[idx] = res.guestParty;
+    this.notifyListeners();
+    return res.guestParty;
+  }
+
+  public async removeGuestParty(guestId: string): Promise<boolean> {
+    await this.authedFetch(`/api/guests/${encodeURIComponent(guestId)}`, {
+      method: 'DELETE',
     });
-  }
-
-  public addGuestParty(guestData: Omit<GuestParty, 'id' | 'invitationToken' | 'createdAt'>): GuestParty {
-    const all = this.getAllGuestParties();
-    const randomSlug = Math.floor(1000 + Math.random() * 9000);
-    const cleanName = guestData.primaryName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || 'guest';
-    const token = `vows_${cleanName}_${randomSlug}`;
-
-    const newGuest: GuestParty = {
-      ...guestData,
-      id: `gst_${Date.now()}_${Math.random().toString(36).substring(2, 5)}`,
-      invitationToken: token,
-      createdAt: new Date().toISOString(),
-    };
-    all.push(newGuest);
-    localStorage.setItem(STORAGE_KEYS.GUEST_PARTIES, JSON.stringify(all));
-    const userName = this.getCurrentUser()?.fullName || 'Admin';
-    this.logActivity(guestData.weddingId, userName, 'Generated Guest Link', `Created invite link for ${newGuest.primaryName}`);
-    this.syncToServer();
-    this.notifyListeners();
-    return newGuest;
-  }
-
-  public updateGuestParty(guestId: string, updates: Partial<GuestParty>): GuestParty | null {
-    const all = this.getAllGuestParties();
-    const idx = all.findIndex(g => g.id === guestId);
-    if (idx === -1) return null;
-    all[idx] = { ...all[idx], ...updates };
-    localStorage.setItem(STORAGE_KEYS.GUEST_PARTIES, JSON.stringify(all));
-    this.syncToServer();
-    this.notifyListeners();
-    return all[idx];
-  }
-
-  public removeGuestParty(guestId: string): boolean {
-    const remaining = this.getAllGuestParties().filter(g => g.id !== guestId);
-    localStorage.setItem(STORAGE_KEYS.GUEST_PARTIES, JSON.stringify(remaining));
-    this.syncToServer();
+    this.guestParties = this.guestParties.filter(g => g.id !== guestId);
+    this.rsvps = this.rsvps.filter(r => r.guestPartyId !== guestId);
     this.notifyListeners();
     return true;
   }
 
+  // --- Public Guest Invite & Event Link Fetchers (No Admin Auth Required) ---
+  public async fetchInviteByToken(token: string): Promise<GuestInviteBundle> {
+    return await this.publicFetch<GuestInviteBundle>(`/api/invite/${encodeURIComponent(token)}`);
+  }
+
+  public async verifyInviteToken(token: string, phone: string): Promise<GuestInviteBundle> {
+    return await this.publicFetch<GuestInviteBundle>(`/api/invite/${encodeURIComponent(token)}/verify`, {
+      method: 'POST',
+      body: JSON.stringify({ phone }),
+    });
+  }
+
+  public async fetchEventLink(eventId: string): Promise<PublicEventBundle> {
+    return await this.publicFetch<PublicEventBundle>(`/api/event-link/${encodeURIComponent(eventId)}`);
+  }
+
+  public async registerGuestForEventLink(
+    eventId: string,
+    primaryName: string,
+    phone: string
+  ): Promise<GuestInviteBundle> {
+    return await this.publicFetch<GuestInviteBundle>(
+      `/api/event-link/${encodeURIComponent(eventId)}/register-guest`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ primaryName, phone }),
+      }
+    );
+  }
+
   // --- RSVPs & Real-Time Stats Calculation ---
   public getRSVPs(weddingId?: string): EventRSVP[] {
-    try {
-      const data = localStorage.getItem(STORAGE_KEYS.RSVPS);
-      const all: EventRSVP[] = data ? JSON.parse(data) : INITIAL_RSVPS;
-      if (!weddingId) return all;
-      const guests = this.getGuestParties(weddingId);
-      const guestIds = new Set(guests.map(g => g.id));
-      return all.filter(r => guestIds.has(r.guestPartyId));
-    } catch {
-      return INITIAL_RSVPS;
-    }
+    if (!weddingId) return this.rsvps;
+    const guestIds = new Set(this.getGuestParties(weddingId).map(g => g.id));
+    return this.rsvps.filter(r => guestIds.has(r.guestPartyId));
   }
 
-  public getRSVPForGuestAndEvent(guestPartyId: string, eventId: string): EventRSVP | undefined {
-    return this.getRSVPs().find(r => r.guestPartyId === guestPartyId && r.eventId === eventId);
-  }
-
-  public submitRSVP(rsvpData: {
+  public async submitRSVP(rsvpData: {
     guestPartyId: string;
     eventId: string;
     status: 'attending' | 'not_attending' | 'maybe';
     attendees: { name: string; foodPreference: 'veg' | 'non_veg' | 'special'; dietaryNotes?: string }[];
-  }): EventRSVP {
-    const all = this.getRSVPs();
-    const idx = all.findIndex(r => r.guestPartyId === rsvpData.guestPartyId && r.eventId === rsvpData.eventId);
+    invitationToken?: string;
+  }): Promise<EventRSVP> {
+    const token = await getAccessToken();
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
 
-    const updatedRSVP: EventRSVP = {
-      id: idx >= 0 ? all[idx].id : `rsvp_${Date.now()}`,
-      guestPartyId: rsvpData.guestPartyId,
-      eventId: rsvpData.eventId,
-      status: rsvpData.status,
-      attendeeCount: rsvpData.status === 'attending' ? rsvpData.attendees.length : 0,
-      attendees:
-        rsvpData.status === 'attending'
-          ? rsvpData.attendees.map((a, i) => ({
-              id: `att_${Date.now()}_${i}`,
-              name: a.name,
-              foodPreference: a.foodPreference,
-              dietaryNotes: a.dietaryNotes || '',
-            }))
-          : [],
-      updatedAt: new Date().toISOString(),
-    };
-
-    if (idx >= 0) {
-      all[idx] = updatedRSVP;
-    } else {
-      all.push(updatedRSVP);
-    }
-    localStorage.setItem(STORAGE_KEYS.RSVPS, JSON.stringify(all));
-
-    this.updateGuestParty(rsvpData.guestPartyId, { inviteStatus: 'rsvp_completed' });
-
-    const guest = this.getAllGuestParties().find(g => g.id === rsvpData.guestPartyId);
-    const event = this.getEventById(rsvpData.eventId);
-    if (guest && event) {
-      this.logActivity(
-        guest.weddingId,
-        guest.primaryName,
-        'Submitted RSVP',
-        `${rsvpData.status === 'attending' ? `Confirmed ${rsvpData.attendees.length} guests` : rsvpData.status === 'maybe' ? 'Marked Maybe' : 'Declined invitation'} for ${event.name}`
-      );
+    const res = await fetch('/api/rsvps', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(rsvpData),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data?.error || `Failed to submit RSVP (${res.status})`);
     }
 
-    this.syncToServer();
+    const saved = data.rsvp as EventRSVP;
+    const idx = this.rsvps.findIndex(
+      r => r.guestPartyId === saved.guestPartyId && r.eventId === saved.eventId
+    );
+    if (idx >= 0) this.rsvps[idx] = saved;
+    else this.rsvps = [...this.rsvps, saved];
+
+    const gIdx = this.guestParties.findIndex(g => g.id === saved.guestPartyId);
+    if (gIdx >= 0) {
+      this.guestParties[gIdx] = { ...this.guestParties[gIdx], inviteStatus: 'rsvp_completed' };
+    }
+
     this.notifyListeners();
-    return updatedRSVP;
+    return saved;
   }
 
   // --- Realtime Calculations & Derived Stats ---
@@ -774,7 +735,8 @@ class WeddingStorageService {
         attendingHouseholds,
         declinedHouseholds,
         pendingPartiesCount,
-        responseRatePercent: invitedParties.length > 0 ? Math.round((respondedPartiesCount / invitedParties.length) * 100) : 0,
+        responseRatePercent:
+          invitedParties.length > 0 ? Math.round((respondedPartiesCount / invitedParties.length) * 100) : 0,
       };
     });
 
@@ -792,87 +754,56 @@ class WeddingStorageService {
   }
 
   // --- Admin Invitations ---
-  private getAllAdminInvitations(): AdminInvitation[] {
-    try {
-      const data = localStorage.getItem(STORAGE_KEYS.ADMIN_INVITATIONS);
-      return data ? JSON.parse(data) : INITIAL_ADMIN_INVITATIONS;
-    } catch {
-      return INITIAL_ADMIN_INVITATIONS;
-    }
-  }
-
   public getAdminInvitations(weddingId: string): AdminInvitation[] {
-    return this.getAllAdminInvitations().filter(a => a.weddingId === weddingId);
+    return this.adminInvitations.filter(a => a.weddingId === weddingId);
   }
 
-  public createAdminInvitation(data: {
+  public async createAdminInvitation(data: {
     weddingId: string;
     inviteeName: string;
     phone: string;
     role: UserRole;
     side: FamilySide;
-  }): AdminInvitation {
-    const all = this.getAllAdminInvitations();
-    const token = `vows_adm_${Math.random().toString(36).substring(2, 9)}`;
-
-    const newInvite: AdminInvitation = {
-      id: `ainv_${Date.now()}`,
-      weddingId: data.weddingId,
-      inviteeName: data.inviteeName,
-      phone: data.phone,
-      role: data.role,
-      side: data.side,
-      token,
-      status: 'pending',
-      expiresAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
-      createdAt: new Date().toISOString(),
-    };
-    all.push(newInvite);
-    localStorage.setItem(STORAGE_KEYS.ADMIN_INVITATIONS, JSON.stringify(all));
-    this.syncToServer();
+  }): Promise<AdminInvitation> {
+    const res = await this.authedFetch<{ adminInvitation: AdminInvitation }>(
+      `/api/weddings/${encodeURIComponent(data.weddingId)}/admin-invites`,
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }
+    );
+    this.adminInvitations = [res.adminInvitation, ...this.adminInvitations];
     this.notifyListeners();
-    return newInvite;
+    return res.adminInvitation;
   }
 
-  public revokeAdminInvitation(inviteId: string): boolean {
-    const all = this.getAllAdminInvitations();
-    const idx = all.findIndex(i => i.id === inviteId);
-    if (idx === -1) return false;
-    all[idx].status = 'revoked';
-    localStorage.setItem(STORAGE_KEYS.ADMIN_INVITATIONS, JSON.stringify(all));
-    this.syncToServer();
+  public async revokeAdminInvitation(inviteId: string): Promise<boolean> {
+    await this.authedFetch(`/api/admin-invites/${encodeURIComponent(inviteId)}/revoke`, {
+      method: 'PATCH',
+    });
+    const idx = this.adminInvitations.findIndex(i => i.id === inviteId);
+    if (idx >= 0) {
+      this.adminInvitations[idx] = { ...this.adminInvitations[idx], status: 'revoked' };
+    }
     this.notifyListeners();
     return true;
   }
 
-  // --- Activity Logs ---
-  private getAllActivityLogs(): ActivityLog[] {
-    try {
-      const data = localStorage.getItem(STORAGE_KEYS.LOGS);
-      return data ? JSON.parse(data) : INITIAL_ACTIVITY_LOGS;
-    } catch {
-      return INITIAL_ACTIVITY_LOGS;
-    }
+  public async acceptAdminInvitation(token: string): Promise<string> {
+    const res = await this.authedFetch<{ ok: boolean; weddingId: string }>(
+      `/api/admin-invites/${encodeURIComponent(token)}/accept`,
+      { method: 'POST' }
+    );
+    await this.refreshState();
+    this.activeWeddingId = res.weddingId;
+    return res.weddingId;
   }
 
+  // --- Activity Logs ---
   public getActivityLogs(weddingId: string): ActivityLog[] {
-    return this.getAllActivityLogs()
+    return this.activityLogs
       .filter(l => l.weddingId === weddingId)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  }
-
-  public logActivity(weddingId: string, userName: string, action: string, description: string) {
-    const all = this.getAllActivityLogs();
-    all.unshift({
-      id: `act_${Date.now()}`,
-      weddingId,
-      userName,
-      action,
-      description,
-      createdAt: new Date().toISOString(),
-    });
-    localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(all.slice(0, 50)));
-    this.notifyListeners();
   }
 
   // Helper for event image defaults
@@ -897,7 +828,16 @@ class WeddingStorageService {
     const events = this.getEvents(weddingId);
     const rsvps = this.getRSVPs(weddingId);
 
-    const headers = ['Guest Household', 'Phone', 'Event', 'RSVP Status', 'Attendee Name', 'Food Preference', 'Dietary Restrictions', 'Last Updated'];
+    const headers = [
+      'Guest Household',
+      'Phone',
+      'Event',
+      'RSVP Status',
+      'Attendee Name',
+      'Food Preference',
+      'Dietary Restrictions',
+      'Last Updated',
+    ];
     const rows: string[][] = [];
 
     rsvps.forEach(rsvp => {

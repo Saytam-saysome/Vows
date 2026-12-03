@@ -199,7 +199,7 @@ export function LandingPage({
                     </div>
                     <div>
                       <p className="text-sm font-medium text-[#282622]">Plan your own celebration</p>
-                      <p className="text-xs text-[#81796D] max-w-xs mt-0.5">Sign in with your mobile number to create your workspace.</p>
+                      <p className="text-xs text-[#81796D] max-w-xs mt-0.5">Sign in with your email and password to create your workspace.</p>
                     </div>
                     <button
                       type="button"
@@ -266,22 +266,22 @@ export function LandingPage({
                     onClick={onOpenGuestPreview}
                     className="py-2 px-4 rounded-xl bg-[#282622] text-[#FAF8F3] text-xs font-medium self-start sm:self-auto"
                   >
-                    Open Sample Guest Link
+                    Open Guest Invite Lookup
                   </button>
                 </div>
 
                 <div className="max-w-md mx-auto bg-[#FAF8F3] border border-[#E8E1D5] rounded-2xl p-6 shadow-sm space-y-4">
                   <div className="text-center space-y-1">
                     <span className="font-serif tracking-widest text-[#B69A69] text-xs uppercase">Welcome</span>
-                    <h5 className="font-serif text-xl font-normal text-[#282622]">The Sharma Family</h5>
-                    <p className="text-xs text-[#81796D]">You are warmly invited to 5 celebration functions</p>
+                    <h5 className="font-serif text-xl font-normal text-[#282622]">Personalized Household Portal</h5>
+                    <p className="text-xs text-[#81796D]">View your invited functions, schedule details, and submit meal preferences</p>
                   </div>
                   <button
                     type="button"
                     onClick={onOpenGuestPreview}
                     className="w-full py-2.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium transition-colors"
                   >
-                    Try Guest Invitation Flow
+                    Enter Your Guest Invite Code
                   </button>
                 </div>
               </div>

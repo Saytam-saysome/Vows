@@ -26,18 +26,29 @@ export function SettingsTab({ wedding, onOpenSupabaseModal }: SettingsTabProps) 
   const [location, setLocation] = useState(wedding.location);
   const [story, setStory] = useState(wedding.story || '');
   const [saved, setSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  const handleSave = () => {
-    weddingStorage.updateWedding(wedding.id, {
-      brideName: brideName.trim(),
-      groomName: groomName.trim(),
-      title: title.trim(),
-      weddingDate,
-      location: location.trim(),
-      story: story.trim(),
-    });
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+  const handleSave = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      await weddingStorage.updateWedding(wedding.id, {
+        brideName: brideName.trim(),
+        groomName: groomName.trim(),
+        title: title.trim(),
+        weddingDate,
+        location: location.trim(),
+        story: story.trim(),
+      });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    } catch (err: any) {
+      setSaveError(err?.message || 'Failed to update wedding details.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -124,13 +135,21 @@ export function SettingsTab({ wedding, onOpenSupabaseModal }: SettingsTabProps) 
           </div>
         </div>
 
+        {saveError && (
+          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700">
+            {saveError}
+          </div>
+        )}
+
         <div className="flex justify-end pt-2">
           <button
+            type="button"
             onClick={handleSave}
-            className="px-5 py-2.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors shadow-xs"
+            disabled={isSaving}
+            className="px-5 py-2.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] disabled:opacity-60 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors shadow-xs"
           >
             <Save className="w-3.5 h-3.5 text-[#B69A69]" />
-            <span>Update Wedding Details</span>
+            <span>{isSaving ? 'Saving...' : 'Update Wedding Details'}</span>
           </button>
         </div>
       </div>

@@ -56,8 +56,7 @@ export function AdminWorkspace({
 
   const loadData = () => {
     setWedding(weddingStorage.getWeddingById(weddingId));
-    const userWeddings = weddingStorage.getWeddingsForUser(currentUser);
-    setAllWeddings(userWeddings.length > 0 ? userWeddings : weddingStorage.getWeddings());
+    setAllWeddings(weddingStorage.getWeddingsForUser(currentUser));
   };
 
   useEffect(() => {
@@ -244,7 +243,7 @@ export function AdminWorkspace({
               </div>
               <div className="truncate">
                 <p className="font-medium text-[#282622] truncate">{currentUser.fullName}</p>
-                <p className="text-[10px] text-[#81796D] truncate">{currentUser.phone}</p>
+                <p className="text-[10px] text-[#81796D] truncate">{currentUser.email || currentUser.phone}</p>
               </div>
             </div>
 

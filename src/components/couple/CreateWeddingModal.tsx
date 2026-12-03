@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Calendar, MapPin, Heart, Sparkles, Check, ArrowRight, ArrowLeft } from 'lucide-react';
+import { X, MapPin, Sparkles, Check, ArrowRight, ArrowLeft } from 'lucide-react';
 import { EventType } from '../../types/wedding';
 import { weddingStorage } from '../../services/storage';
 
@@ -9,7 +9,7 @@ interface CreateWeddingModalProps {
   onCreated: (weddingId: string) => void;
 }
 
-const PRESET_EVENTS: { type: EventType; name: string; description: string }[] = [
+const DEFAULT_PRESET_EVENTS: { type: EventType; name: string; description: string }[] = [
   { type: 'haldi', name: 'Haldi & Phoolon Ki Holi', description: 'Turmeric ritual with marigold petals' },
   { type: 'mehendi', name: 'Mehendi & Afternoon Soirée', description: 'Intricate henna application and music' },
   { type: 'sangeet', name: 'Sangeet & Dance Night', description: 'Performances, glam music & celebrations' },
@@ -37,6 +37,7 @@ export function CreateWeddingModal({ isOpen, onClose, onCreated }: CreateWedding
   const [story, setStory] = useState('');
 
   // Selected events
+  const [presetEvents, setPresetEvents] = useState(DEFAULT_PRESET_EVENTS);
   const [selectedEvents, setSelectedEvents] = useState<string[]>([
     'haldi',
     'mehendi',
@@ -51,21 +52,24 @@ export function CreateWeddingModal({ isOpen, onClose, onCreated }: CreateWedding
 
   if (!isOpen) return null;
 
-  const toggleEvent = (type: string) => {
+  const toggleEvent = (key: string) => {
     setSelectedEvents(prev =>
-      prev.includes(type) ? prev.filter(t => t !== type) : [...prev, type]
+      prev.includes(key) ? prev.filter(t => t !== key) : [...prev, key]
     );
   };
 
   const handleAddCustomEvent = () => {
-    if (!customEventName.trim()) return;
-    const customKey = `custom_${Date.now()}`;
-    PRESET_EVENTS.push({
-      type: 'custom',
-      name: customEventName.trim(),
-      description: 'Custom family ritual / gathering',
-    });
-    setSelectedEvents(prev => [...prev, customEventName.trim()]);
+    const trimmed = customEventName.trim();
+    if (!trimmed) return;
+    setPresetEvents(prev => [
+      ...prev,
+      {
+        type: 'custom',
+        name: trimmed,
+        description: 'Custom family ritual / gathering',
+      },
+    ]);
+    setSelectedEvents(prev => [...prev, trimmed]);
     setCustomEventName('');
   };
 
@@ -77,6 +81,10 @@ export function CreateWeddingModal({ isOpen, onClose, onCreated }: CreateWedding
       }
       if (!weddingDate) {
         setError('Please select a wedding date');
+        return;
+      }
+      if (!location.trim()) {
+        setError('Please enter a wedding location');
         return;
       }
       setError(null);
@@ -91,24 +99,24 @@ export function CreateWeddingModal({ isOpen, onClose, onCreated }: CreateWedding
     }
   };
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
     setLoading(true);
     setError(null);
 
     try {
       const generatedTitle = weddingTitle.trim() || `The Wedding of ${brideName.trim()} & ${groomName.trim()}`;
       const eventsToCreate = selectedEvents.map((key, idx) => {
-        const found = PRESET_EVENTS.find(p => p.type === key || p.name === key);
+        const found = presetEvents.find(p => p.type === key || p.name === key);
         return {
           name: found ? found.name : key,
           type: (found ? found.type : 'custom') as EventType,
           date: weddingDate,
           time: idx === 0 ? '11:00 AM' : idx === 1 ? '04:00 PM' : '07:30 PM',
-          venue: location,
+          venue: location.trim(),
         };
       });
 
-      const newWedding = weddingStorage.createWedding({
+      const newWedding = await weddingStorage.createWedding({
         brideName: brideName.trim(),
         groomName: groomName.trim(),
         title: generatedTitle,
@@ -124,7 +132,7 @@ export function CreateWeddingModal({ isOpen, onClose, onCreated }: CreateWedding
       onClose();
     } catch (err: any) {
       setLoading(false);
-      setError(err?.message || 'Failed to create wedding');
+      setError(err?.message || 'Failed to create wedding in Supabase.');
     }
   };
 
@@ -144,6 +152,7 @@ export function CreateWeddingModal({ isOpen, onClose, onCreated }: CreateWedding
             </h3>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="w-8 h-8 rounded-full border border-[#E8E1D5] flex items-center justify-center text-[#81796D] hover:text-[#282622] hover:bg-[#F2EDE3] transition-colors"
           >
@@ -278,12 +287,13 @@ export function CreateWeddingModal({ isOpen, onClose, onCreated }: CreateWedding
               </p>
 
               <div className="space-y-2.5">
-                {PRESET_EVENTS.map(evt => {
-                  const isChecked = selectedEvents.includes(evt.type) || selectedEvents.includes(evt.name);
+                {presetEvents.map(evt => {
+                  const key = evt.type === 'custom' ? evt.name : evt.type;
+                  const isChecked = selectedEvents.includes(key);
                   return (
                     <div
                       key={evt.name}
-                      onClick={() => toggleEvent(evt.type)}
+                      onClick={() => toggleEvent(key)}
                       className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
                         isChecked
                           ? 'bg-white border-[#B69A69] shadow-xs'
@@ -354,7 +364,13 @@ export function CreateWeddingModal({ isOpen, onClose, onCreated }: CreateWedding
                       <MapPin className="w-3.5 h-3.5 text-[#B69A69]" />
                       <span>{location}</span>
                       <span>·</span>
-                      <span>{new Date(weddingDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</span>
+                      <span>
+                        {new Date(weddingDate).toLocaleDateString('en-US', {
+                          month: 'long',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })}
+                      </span>
                     </p>
                   </div>
                 </div>
@@ -365,7 +381,10 @@ export function CreateWeddingModal({ isOpen, onClose, onCreated }: CreateWedding
                   </p>
                   <div className="flex flex-wrap gap-2 text-xs">
                     {selectedEvents.map(evt => (
-                      <span key={evt} className="px-2.5 py-1 bg-[#FAF8F3] rounded-lg border border-[#E8E1D5] text-[#282622]">
+                      <span
+                        key={evt}
+                        className="px-2.5 py-1 bg-[#FAF8F3] rounded-lg border border-[#E8E1D5] text-[#282622]"
+                      >
                         {evt}
                       </span>
                     ))}
@@ -374,7 +393,8 @@ export function CreateWeddingModal({ isOpen, onClose, onCreated }: CreateWedding
 
                 <div className="pt-3 border-t border-[#E8E1D5] text-xs text-[#81796D]">
                   <p>
-                    <strong className="text-[#282622]">Creator Privileges:</strong> You will be designated as the primary <strong>Owner</strong> of this wedding. You can invite family co-owners and admins directly inside the workspace.
+                    <strong className="text-[#282622]">Creator Privileges:</strong> You will be designated as the primary{' '}
+                    <strong>Owner</strong> of this wedding. You can invite family co-owners and admins directly inside the workspace.
                   </p>
                 </div>
               </div>
@@ -386,6 +406,7 @@ export function CreateWeddingModal({ isOpen, onClose, onCreated }: CreateWedding
         <div className="px-6 py-4 bg-[#F2EDE3] border-t border-[#E8E1D5] flex items-center justify-between">
           {step > 1 ? (
             <button
+              type="button"
               onClick={() => setStep(s => (s > 1 ? ((s - 1) as 1 | 2 | 3) : 1))}
               className="px-4 py-2 rounded-xl border border-[#E8E1D5] bg-white text-[#282622] hover:bg-[#FAF8F3] text-xs font-medium flex items-center gap-1.5 transition-colors"
             >
@@ -398,6 +419,7 @@ export function CreateWeddingModal({ isOpen, onClose, onCreated }: CreateWedding
 
           {step < 3 ? (
             <button
+              type="button"
               onClick={handleNext}
               className="px-5 py-2.5 rounded-xl bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] text-xs font-medium flex items-center gap-1.5 transition-colors shadow-xs"
             >
@@ -406,11 +428,12 @@ export function CreateWeddingModal({ isOpen, onClose, onCreated }: CreateWedding
             </button>
           ) : (
             <button
+              type="button"
               onClick={handleCreate}
               disabled={loading}
               className="px-6 py-2.5 rounded-xl bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] text-xs font-medium flex items-center gap-1.5 transition-colors shadow-md disabled:opacity-50"
             >
-              <span>{loading ? 'Creating Workspace...' : 'Launch Wedding Workspace'}</span>
+              <span>{loading ? 'Saving to Supabase...' : 'Launch Wedding Workspace'}</span>
               <Sparkles className="w-3.5 h-3.5 text-[#B69A69]" />
             </button>
           )}

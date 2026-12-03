@@ -28,6 +28,8 @@ export function EventDetailEditor({ eventId, onBack, onOpenEventLink }: EventDet
   const [isEditingEvent, setIsEditingEvent] = useState(false);
   const [confirmDeleteSectionId, setConfirmDeleteSectionId] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Edit event form state
   const [name, setName] = useState('');
@@ -92,40 +94,62 @@ export function EventDetailEditor({ eventId, onBack, onOpenEventLink }: EventDet
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
-  const handleSaveEventDetails = () => {
-    weddingStorage.updateEvent(eventId, {
-      name: name.trim(),
-      date,
-      startTime: startTime.trim(),
-      endTime: endTime.trim(),
-      venueName: venueName.trim(),
-      venueAddress: venueAddress.trim(),
-      mapUrl: mapUrl.trim() || undefined,
-      dressCode: dressCode.trim() || undefined,
-      isPublished,
-    });
-    setIsEditingEvent(false);
+  const handleSaveEventDetails = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setActionError(null);
+    try {
+      await weddingStorage.updateEvent(eventId, {
+        name: name.trim(),
+        date,
+        startTime: startTime.trim(),
+        endTime: endTime.trim(),
+        venueName: venueName.trim(),
+        venueAddress: venueAddress.trim(),
+        mapUrl: mapUrl.trim() || undefined,
+        dressCode: dressCode.trim() || undefined,
+        isPublished,
+      });
+      setIsEditingEvent(false);
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to save function details.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleCreateSection = () => {
-    if (!newTitle.trim() || !newContent.trim()) return;
-    weddingStorage.addSection({
-      eventId,
-      title: newTitle.trim(),
-      type: newType,
-      content: newContent.trim(),
-      linkUrl: newLinkUrl.trim() || undefined,
-      sortOrder: sections.length + 1,
-    });
-    setNewTitle('');
-    setNewContent('');
-    setNewLinkUrl('');
-    setIsAddingSection(false);
+  const handleCreateSection = async () => {
+    if (!newTitle.trim() || !newContent.trim() || isSubmitting) return;
+    setIsSubmitting(true);
+    setActionError(null);
+    try {
+      await weddingStorage.addSection({
+        eventId,
+        title: newTitle.trim(),
+        type: newType,
+        content: newContent.trim(),
+        linkUrl: newLinkUrl.trim() || undefined,
+        sortOrder: sections.length + 1,
+      });
+      setNewTitle('');
+      setNewContent('');
+      setNewLinkUrl('');
+      setIsAddingSection(false);
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to add event section.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleDeleteSection = (secId: string) => {
-    weddingStorage.deleteSection(secId);
-    setConfirmDeleteSectionId(null);
+  const handleDeleteSection = async (secId: string) => {
+    setActionError(null);
+    try {
+      await weddingStorage.deleteSection(secId);
+      setConfirmDeleteSectionId(null);
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to delete section.');
+    }
   };
 
   return (
@@ -164,9 +188,14 @@ export function EventDetailEditor({ eventId, onBack, onOpenEventLink }: EventDet
 
           <button
             type="button"
-            onClick={() => {
+            onClick={async () => {
               const nextState = !event.isPublished;
-              weddingStorage.updateEvent(eventId, { isPublished: nextState });
+              setActionError(null);
+              try {
+                await weddingStorage.updateEvent(eventId, { isPublished: nextState });
+              } catch (err: any) {
+                setActionError(err?.message || 'Failed to update publish status.');
+              }
             }}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
               event.isPublished
@@ -187,6 +216,15 @@ export function EventDetailEditor({ eventId, onBack, onOpenEventLink }: EventDet
           </button>
         </div>
       </div>
+
+      {actionError && (
+        <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center justify-between gap-2">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError(null)} className="font-medium underline">
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Shareable Event URL Banner */}
       <div className="p-3.5 bg-white rounded-xl border border-[#E8E1D5] flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -319,10 +357,11 @@ export function EventDetailEditor({ eventId, onBack, onOpenEventLink }: EventDet
             <button
               type="button"
               onClick={handleSaveEventDetails}
-              className="px-4 py-2 bg-[#282622] text-[#FAF8F3] rounded-xl text-xs font-medium flex items-center gap-1.5"
+              disabled={isSubmitting}
+              className="px-4 py-2 bg-[#282622] text-[#FAF8F3] disabled:opacity-60 rounded-xl text-xs font-medium flex items-center gap-1.5"
             >
               <Check className="w-3.5 h-3.5 text-[#83977B]" />
-              <span>Save Changes</span>
+              <span>{isSubmitting ? 'Saving...' : 'Save Changes'}</span>
             </button>
           </div>
         </div>
@@ -450,9 +489,10 @@ export function EventDetailEditor({ eventId, onBack, onOpenEventLink }: EventDet
               <button
                 type="button"
                 onClick={handleCreateSection}
-                className="px-4 py-2 bg-[#282622] text-[#FAF8F3] rounded-xl text-xs font-medium flex items-center gap-1.5"
+                disabled={isSubmitting}
+                className="px-4 py-2 bg-[#282622] text-[#FAF8F3] disabled:opacity-60 rounded-xl text-xs font-medium flex items-center gap-1.5"
               >
-                <span>Add Section</span>
+                <span>{isSubmitting ? 'Adding...' : 'Add Section'}</span>
               </button>
             </div>
           </div>

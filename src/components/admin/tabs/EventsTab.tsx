@@ -38,41 +38,61 @@ export function EventsTab({ wedding, onSelectEvent, onOpenEventLink }: EventsTab
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const handleCreateEvent = () => {
-    if (!name.trim()) return;
+  const handleCreateEvent = async () => {
+    if (!name.trim() || isSubmitting) return;
+    setIsSubmitting(true);
+    setActionError(null);
     const coverImage = weddingStorage.getCoverForEventType(type);
 
-    weddingStorage.createEvent({
-      weddingId: wedding.id,
-      name: name.trim(),
-      type,
-      date,
-      startTime: startTime.trim(),
-      endTime: endTime.trim(),
-      venueName: venueName.trim(),
-      venueAddress: venueAddress.trim(),
-      mapUrl: mapUrl.trim() || undefined,
-      coverImage,
-      dressCode: dressCode.trim() || 'Festive Indian Ethnic',
-      isPublished: true,
-      sortOrder: events.length + 1,
-    });
+    try {
+      await weddingStorage.createEvent({
+        weddingId: wedding.id,
+        name: name.trim(),
+        type,
+        date,
+        startTime: startTime.trim(),
+        endTime: endTime.trim(),
+        venueName: venueName.trim(),
+        venueAddress: venueAddress.trim(),
+        mapUrl: mapUrl.trim() || undefined,
+        coverImage,
+        dressCode: dressCode.trim() || 'Festive Indian Ethnic',
+        isPublished: true,
+        sortOrder: events.length + 1,
+      });
 
-    setName('');
-    setDressCode('');
-    setIsAddingEvent(false);
+      setName('');
+      setDressCode('');
+      setIsAddingEvent(false);
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to create celebration function.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleConfirmDeleteEvent = (e: React.MouseEvent, eventId: string) => {
+  const handleConfirmDeleteEvent = async (e: React.MouseEvent, eventId: string) => {
     e.stopPropagation();
-    weddingStorage.deleteEvent(eventId);
-    setConfirmDeleteId(null);
+    setActionError(null);
+    try {
+      await weddingStorage.deleteEvent(eventId);
+      setConfirmDeleteId(null);
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to delete celebration function.');
+    }
   };
 
-  const handleTogglePublish = (e: React.MouseEvent, evt: WeddingEvent) => {
+  const handleTogglePublish = async (e: React.MouseEvent, evt: WeddingEvent) => {
     e.stopPropagation();
-    weddingStorage.updateEvent(evt.id, { isPublished: !evt.isPublished });
+    setActionError(null);
+    try {
+      await weddingStorage.updateEvent(evt.id, { isPublished: !evt.isPublished });
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to update publish status.');
+    }
   };
 
   const handleCopyEventLink = (e: React.MouseEvent, eventId: string) => {
@@ -83,7 +103,7 @@ export function EventsTab({ wedding, onSelectEvent, onOpenEventLink }: EventsTab
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const handleMoveOrder = (e: React.MouseEvent, index: number, direction: 'up' | 'down') => {
+  const handleMoveOrder = async (e: React.MouseEvent, index: number, direction: 'up' | 'down') => {
     e.stopPropagation();
     if (direction === 'up' && index === 0) return;
     if (direction === 'down' && index === events.length - 1) return;
@@ -91,9 +111,15 @@ export function EventsTab({ wedding, onSelectEvent, onOpenEventLink }: EventsTab
     const targetIndex = direction === 'up' ? index - 1 : index + 1;
     const current = events[index];
     const target = events[targetIndex];
-
-    weddingStorage.updateEvent(current.id, { sortOrder: target.sortOrder });
-    weddingStorage.updateEvent(target.id, { sortOrder: current.sortOrder });
+    setActionError(null);
+    try {
+      await Promise.all([
+        weddingStorage.updateEvent(current.id, { sortOrder: target.sortOrder }),
+        weddingStorage.updateEvent(target.id, { sortOrder: current.sortOrder }),
+      ]);
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to reorder functions.');
+    }
   };
 
   return (
@@ -116,6 +142,15 @@ export function EventsTab({ wedding, onSelectEvent, onOpenEventLink }: EventsTab
           <span>Add Celebration</span>
         </button>
       </div>
+
+      {actionError && (
+        <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center justify-between gap-2">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError(null)} className="font-medium underline">
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Add Event Modal */}
       {isAddingEvent && (
@@ -231,9 +266,10 @@ export function EventsTab({ wedding, onSelectEvent, onOpenEventLink }: EventsTab
             <button
               type="button"
               onClick={handleCreateEvent}
-              className="px-5 py-2 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium shadow-xs"
+              disabled={isSubmitting}
+              className="px-5 py-2 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] disabled:opacity-60 rounded-xl text-xs font-medium shadow-xs"
             >
-              Save & Create Function
+              {isSubmitting ? 'Saving...' : 'Save & Create Function'}
             </button>
           </div>
         </div>

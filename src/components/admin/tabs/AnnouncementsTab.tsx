@@ -28,6 +28,8 @@ export function AnnouncementsTab({ wedding }: AnnouncementsTabProps) {
   const [message, setMessage] = useState('');
   const [targetEventId, setTargetEventId] = useState<string>('all');
   const [priority, setPriority] = useState<PriorityLevel>('normal');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const resetForm = () => {
     setTitle('');
@@ -47,40 +49,58 @@ export function AnnouncementsTab({ wedding }: AnnouncementsTabProps) {
     setIsComposing(true);
   };
 
-  const handleSaveAnnouncement = () => {
-    if (!title.trim() || !message.trim()) return;
+  const handleSaveAnnouncement = async () => {
+    if (!title.trim() || !message.trim() || isSubmitting) return;
+    setIsSubmitting(true);
+    setActionError(null);
 
-    if (editingId) {
-      weddingStorage.updateAnnouncement(editingId, {
-        title: title.trim(),
-        message: message.trim(),
-        eventId: targetEventId === 'all' ? null : targetEventId,
-        priority,
-      });
-    } else {
-      weddingStorage.createAnnouncement({
-        weddingId: wedding.id,
-        title: title.trim(),
-        message: message.trim(),
-        authorName: currentUser?.fullName || wedding.brideName,
-        eventId: targetEventId === 'all' ? null : targetEventId,
-        priority,
-        isPublished: true,
-      });
-    }
+    try {
+      if (editingId) {
+        await weddingStorage.updateAnnouncement(editingId, {
+          title: title.trim(),
+          message: message.trim(),
+          eventId: targetEventId === 'all' ? null : targetEventId,
+          priority,
+        });
+      } else {
+        await weddingStorage.createAnnouncement({
+          weddingId: wedding.id,
+          title: title.trim(),
+          message: message.trim(),
+          authorName: currentUser?.fullName || wedding.brideName,
+          eventId: targetEventId === 'all' ? null : targetEventId,
+          priority,
+          isPublished: true,
+        });
+      }
 
-    resetForm();
-  };
-
-  const handleTogglePin = (id: string) => {
-    weddingStorage.toggleAnnouncementPin(id);
-  };
-
-  const handleConfirmDelete = (id: string) => {
-    weddingStorage.deleteAnnouncement(id);
-    setConfirmDeleteId(null);
-    if (editingId === id) {
       resetForm();
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to save announcement.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleTogglePin = async (id: string) => {
+    setActionError(null);
+    try {
+      await weddingStorage.toggleAnnouncementPin(id);
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to toggle announcement pin.');
+    }
+  };
+
+  const handleConfirmDelete = async (id: string) => {
+    setActionError(null);
+    try {
+      await weddingStorage.deleteAnnouncement(id);
+      setConfirmDeleteId(null);
+      if (editingId === id) {
+        resetForm();
+      }
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to delete announcement.');
     }
   };
 
@@ -106,6 +126,15 @@ export function AnnouncementsTab({ wedding }: AnnouncementsTabProps) {
           <span>Create Announcement</span>
         </button>
       </div>
+
+      {actionError && (
+        <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center justify-between gap-2">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError(null)} className="font-medium underline">
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Composer Modal / Drawer */}
       {isComposing && (
@@ -184,10 +213,11 @@ export function AnnouncementsTab({ wedding }: AnnouncementsTabProps) {
             <button
               type="button"
               onClick={handleSaveAnnouncement}
-              className="px-5 py-2 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium flex items-center gap-1.5 shadow-xs"
+              disabled={isSubmitting}
+              className="px-5 py-2 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] disabled:opacity-60 rounded-xl text-xs font-medium flex items-center gap-1.5 shadow-xs"
             >
               {editingId ? <Check className="w-3.5 h-3.5 text-[#83977B]" /> : <Send className="w-3.5 h-3.5 text-[#B69A69]" />}
-              <span>{editingId ? 'Save Changes' : 'Publish Broadcast'}</span>
+              <span>{isSubmitting ? 'Saving...' : editingId ? 'Save Changes' : 'Publish Broadcast'}</span>
             </button>
           </div>
         </div>
