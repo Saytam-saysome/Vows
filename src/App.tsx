@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import { weddingStorage } from './services/storage';
-import { UserProfile, Wedding } from './types/wedding';
+import { UserProfile } from './types/wedding';
 
-import { DemoSwitcher } from './components/common/DemoSwitcher';
 import { SupabaseInfoModal } from './components/common/SupabaseInfoModal';
 import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
 import { AuthModal } from './components/auth/AuthModal';
+import { LoginPage } from './components/auth/LoginPage';
 
 import { LandingPage } from './components/landing/LandingPage';
 import { CoupleDashboard } from './components/couple/CoupleDashboard';
@@ -15,10 +15,31 @@ import { AdminWorkspace } from './components/admin/AdminWorkspace';
 import { GuestPortal } from './components/guest/GuestPortal';
 
 export default function App() {
-  const [currentView, setCurrentView] = useState<'landing' | 'couple' | 'admin' | 'guest'>('landing');
-  const [currentUser, setCurrentUser] = useState<UserProfile>(weddingStorage.getCurrentUser());
-  const [activeWeddingId, setActiveWeddingId] = useState<string>(weddingStorage.getActiveWeddingId());
-  const [guestToken, setGuestToken] = useState<string | undefined>(undefined);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => weddingStorage.getCurrentUser());
+  const [currentView, setCurrentView] = useState<'entry' | 'couple' | 'admin' | 'guest'>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('invite') || params.get('event')) {
+        return 'guest';
+      }
+    }
+    return weddingStorage.getCurrentUser() ? 'couple' : 'entry';
+  });
+
+  const [activeWeddingId, setActiveWeddingId] = useState<string>(() => weddingStorage.getActiveWeddingId());
+  const [guestToken, setGuestToken] = useState<string | undefined>(() => {
+    if (typeof window !== 'undefined') {
+      return new URLSearchParams(window.location.search).get('invite') || undefined;
+    }
+    return undefined;
+  });
+  const [guestEventId, setGuestEventId] = useState<string | undefined>(() => {
+    if (typeof window !== 'undefined') {
+      return new URLSearchParams(window.location.search).get('event') || undefined;
+    }
+    return undefined;
+  });
+  const [isGuestPreviewFromAdmin, setIsGuestPreviewFromAdmin] = useState(false);
 
   // Modals
   const [isAuthOpen, setIsAuthOpen] = useState(false);
@@ -26,99 +47,172 @@ export default function App() {
   const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
 
   useEffect(() => {
-    // Initialize default data if not already present
     weddingStorage.initialize();
-
-    // Check for invitation token in URL query
-    if (typeof window !== 'undefined') {
-      const urlParams = new URLSearchParams(window.location.search);
-      const invite = urlParams.get('invite');
-      if (invite) {
-        setGuestToken(invite);
-        setCurrentView('guest');
-      }
-      const adminInvite = urlParams.get('admin_invite');
-      if (adminInvite) {
-        setCurrentView('admin');
-      }
-    }
 
     const handleStorageChange = () => {
       setCurrentUser(weddingStorage.getCurrentUser());
       setActiveWeddingId(weddingStorage.getActiveWeddingId());
     };
 
+    const handlePopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const invite = params.get('invite') || undefined;
+      const event = params.get('event') || undefined;
+      if (invite || event) {
+        setGuestToken(invite);
+        setGuestEventId(event);
+        setIsGuestPreviewFromAdmin(false);
+        setCurrentView('guest');
+      } else {
+        setGuestToken(undefined);
+        setGuestEventId(undefined);
+        setCurrentView(weddingStorage.getCurrentUser() ? 'couple' : 'entry');
+      }
+    };
+
     window.addEventListener('vows_database_change', handleStorageChange);
-    return () => window.removeEventListener('vows_database_change', handleStorageChange);
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('vows_database_change', handleStorageChange);
+      window.removeEventListener('popstate', handlePopState);
+    };
   }, []);
 
-  const handleAuthSuccess = (target: 'couple' | 'admin' | 'guest') => {
-    setCurrentUser(weddingStorage.getCurrentUser());
-    setCurrentView(target);
+  const handleAuthSuccess = (target: 'couple' | 'admin' | 'guest', token?: string) => {
+    const user = weddingStorage.getCurrentUser();
+    setCurrentUser(user);
+    if (target === 'guest' && token) {
+      setGuestToken(token);
+      setGuestEventId(undefined);
+      setIsGuestPreviewFromAdmin(false);
+      setCurrentView('guest');
+    } else {
+      setCurrentView(target);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleLogout = async () => {
+    await weddingStorage.logout();
+    setCurrentUser(null);
+    setGuestToken(undefined);
+    setGuestEventId(undefined);
+    if (window.location.search) {
+      window.history.pushState({}, '', '/');
+    }
+    setCurrentView('entry');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleOpenWeddingWorkspace = (wId: string) => {
     weddingStorage.setActiveWeddingId(wId);
     setActiveWeddingId(wId);
     setCurrentView('admin');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleOpenGuestPreview = (token?: string) => {
-    if (token) setGuestToken(token);
+  const handleOpenGuestPortal = (token?: string, eventId?: string, fromAdmin = true) => {
+    setGuestToken(token);
+    setGuestEventId(eventId);
+    setIsGuestPreviewFromAdmin(fromAdmin);
+    if (token || eventId) {
+      const params = new URLSearchParams();
+      if (token) params.set('invite', token);
+      if (eventId) params.set('event', eventId);
+      window.history.pushState({}, '', `/?${params.toString()}`);
+    }
     setCurrentView('guest');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenEventLink = (eventId: string) => {
+    handleOpenGuestPortal(undefined, eventId, false);
+  };
+
+  const handleExitGuestView = () => {
+    window.history.pushState({}, '', '/');
+    setGuestToken(undefined);
+    setGuestEventId(undefined);
+    if (currentUser) {
+      setCurrentView(isGuestPreviewFromAdmin ? 'admin' : 'couple');
+    } else {
+      setCurrentView('entry');
+    }
+    setIsGuestPreviewFromAdmin(false);
   };
 
   return (
     <div className="min-h-screen bg-[#FAF8F3] text-[#282622] flex flex-col font-sans selection:bg-[#B69A69]/20 selection:text-[#282622]">
-      {/* Top Demo & Role Switcher Bar */}
-      <DemoSwitcher
-        currentView={currentView}
-        onViewChange={v => {
-          setCurrentView(v);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
-      />
-
-      {/* Conditional Header for Landing & Couple views */}
-      {currentView === 'landing' && (
+      {/* Header for Entry / Landing */}
+      {currentView === 'entry' && (
         <Header
           currentUser={currentUser}
           onOpenAuth={() => setIsAuthOpen(true)}
-          onNavigateHome={() => setCurrentView('landing')}
+          onLogout={handleLogout}
+          onNavigateHome={() => {
+            setCurrentView(currentUser ? 'couple' : 'entry');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
           onNavigateFeatures={() => {
-            const el = document.getElementById('features');
-            el?.scrollIntoView({ behavior: 'smooth' });
+            document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' });
           }}
           onNavigateHowItWorks={() => {
-            const el = document.getElementById('features');
-            el?.scrollIntoView({ behavior: 'smooth' });
+            document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' });
           }}
-          onNavigateDashboard={() => setCurrentView('couple')}
+          onNavigateDashboard={() => {
+            if (currentUser) {
+              setCurrentView('couple');
+            } else {
+              setIsAuthOpen(true);
+            }
+          }}
+          onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
         />
       )}
 
       {/* Main View Router */}
       <main className="flex-1">
-        {currentView === 'landing' && (
-          <LandingPage
-            onStartPlanning={() => setIsCreateWeddingOpen(true)}
-            onExploreWorkspace={() => setCurrentView('admin')}
-            onOpenGuestPreview={() => setCurrentView('guest')}
-            sampleWedding={weddingStorage.getWeddingById(activeWeddingId)}
-          />
+        {currentView === 'entry' && (
+          <>
+            <LoginPage
+              onLoginSuccess={handleAuthSuccess}
+              onExploreFeatures={() => {
+                document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+            />
+            <LandingPage
+              onStartPlanning={() => {
+                if (currentUser) {
+                  setIsCreateWeddingOpen(true);
+                } else {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+              }}
+              onExploreWorkspace={() => {
+                if (currentUser) {
+                  setCurrentView('admin');
+                } else {
+                  setIsAuthOpen(true);
+                }
+              }}
+              onOpenGuestPreview={() => handleOpenGuestPortal('vows_sharma_7721', undefined, false)}
+              sampleWedding={weddingStorage.getWeddingById(activeWeddingId)}
+            />
+          </>
         )}
 
-        {currentView === 'couple' && (
+        {currentView === 'couple' && currentUser && (
           <CoupleDashboard
             currentUser={currentUser}
             onOpenWedding={handleOpenWeddingWorkspace}
             onCreateNewWedding={() => setIsCreateWeddingOpen(true)}
-            onOpenGuestPreview={handleOpenGuestPreview}
+            onOpenGuestPreview={token => handleOpenGuestPortal(token, undefined, true)}
+            onLogout={handleLogout}
+            onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
           />
         )}
 
-        {currentView === 'admin' && (
+        {currentView === 'admin' && currentUser && (
           <AdminWorkspace
             weddingId={activeWeddingId}
             currentUser={currentUser}
@@ -127,7 +221,9 @@ export default function App() {
               setActiveWeddingId(newId);
             }}
             onBackToDashboard={() => setCurrentView('couple')}
-            onOpenGuestPortal={token => handleOpenGuestPreview(token)}
+            onLogout={handleLogout}
+            onOpenGuestPortal={(token, eventId) => handleOpenGuestPortal(token, eventId, true)}
+            onOpenEventLink={handleOpenEventLink}
             onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
           />
         )}
@@ -136,22 +232,22 @@ export default function App() {
           <GuestPortal
             weddingId={activeWeddingId}
             initialToken={guestToken}
-            onExitGuestView={() => setCurrentView('admin')}
+            initialEventId={guestEventId}
+            isPreviewFromAdmin={isGuestPreviewFromAdmin}
+            onExitGuestView={handleExitGuestView}
           />
         )}
       </main>
 
-      {/* Footer for Landing View */}
-      {currentView === 'landing' && (
+      {/* Footer for Entry View */}
+      {currentView === 'entry' && (
         <Footer
-          onNavigateHome={() => setCurrentView('landing')}
+          onNavigateHome={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           onNavigateFeatures={() => {
-            const el = document.getElementById('features');
-            el?.scrollIntoView({ behavior: 'smooth' });
+            document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' });
           }}
           onNavigateHowItWorks={() => {
-            const el = document.getElementById('features');
-            el?.scrollIntoView({ behavior: 'smooth' });
+            document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' });
           }}
           onOpenAuth={() => setIsAuthOpen(true)}
         />

@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
-import { X, Phone, Lock, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle } from 'lucide-react';
+import { X, Phone, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle, User } from 'lucide-react';
 import { weddingStorage } from '../../services/storage';
+import { isSupabaseConfigured, sendSupabasePhoneOtp, verifySupabasePhoneOtp } from '../../lib/supabase';
 
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: (target: 'couple' | 'admin' | 'guest') => void;
+  onSuccess: (target: 'couple' | 'admin' | 'guest', token?: string) => void;
 }
 
 const COUNTRY_CODES = [
@@ -19,6 +20,7 @@ const COUNTRY_CODES = [
 
 export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
+  const [fullName, setFullName] = useState('');
   const [countryCode, setCountryCode] = useState('+91');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
@@ -27,9 +29,8 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Countdown timer for resend
   useEffect(() => {
-    let timer: NodeJS.Timeout;
+    let timer: ReturnType<typeof setTimeout>;
     if (step === 'otp' && countdown > 0) {
       timer = setTimeout(() => setCountdown(c => c - 1), 1000);
     } else if (countdown === 0) {
@@ -40,26 +41,42 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
 
   if (!isOpen) return null;
 
-  const handleSendOtp = (overridePhone?: string) => {
-    const rawNumber = overridePhone || phoneNumber.trim();
-    if (!rawNumber || rawNumber.replace(/\D/g, '').length < 8) {
+  const handleSendOtp = async () => {
+    const rawNumber = phoneNumber.replace(/\D/g, '');
+    if (!fullName.trim()) {
+      setError('Please enter your full name');
+      return;
+    }
+    if (rawNumber.length < 8) {
       setError('Please enter a valid mobile number');
       return;
     }
     setError(null);
     setLoading(true);
 
+    if (isSupabaseConfigured) {
+      const { error: sbErr } = await sendSupabasePhoneOtp(`${countryCode}${rawNumber}`);
+      setLoading(false);
+      if (sbErr) {
+        setError(sbErr.message);
+        return;
+      }
+      setStep('otp');
+      setCountdown(30);
+      setCanResend(false);
+      return;
+    }
+
     setTimeout(() => {
       setLoading(false);
       setStep('otp');
       setCountdown(30);
       setCanResend(false);
-      // Pre-fill dummy OTP 123456 for effortless demo testing
       setOtp(['1', '2', '3', '4', '5', '6']);
-    }, 600);
+    }, 450);
   };
 
-  const handleVerifyOtp = () => {
+  const handleVerifyOtp = async () => {
     const code = otp.join('');
     if (code.length < 6) {
       setError('Please enter the full 6-digit verification code');
@@ -69,67 +86,60 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
     setLoading(true);
     setError(null);
 
+    const rawNumber = phoneNumber.replace(/\D/g, '');
+    const fullPhone = `${countryCode} ${phoneNumber}`.trim();
+
+    if (isSupabaseConfigured) {
+      const { data, error: sbErr } = await verifySupabasePhoneOtp(`${countryCode}${rawNumber}`, code);
+      if (sbErr) {
+        setLoading(false);
+        setError(sbErr.message);
+        return;
+      }
+      weddingStorage.loginOrRegisterUser(fullName, fullPhone, data?.user?.id);
+      setLoading(false);
+      onSuccess('couple');
+      onClose();
+      return;
+    }
+
     setTimeout(() => {
       setLoading(false);
-      const fullPhone = `${countryCode} ${phoneNumber}`.trim();
-      const currentUser = weddingStorage.getCurrentUser();
-
-      // Check if this phone belongs to a known guest or admin
+      const user = weddingStorage.loginOrRegisterUser(fullName, fullPhone);
       const activeWeddingId = weddingStorage.getActiveWeddingId();
       const guest = weddingStorage.getGuestPartyByPhone(phoneNumber, activeWeddingId);
       const members = weddingStorage.getMembers(activeWeddingId);
-      const member = members.find(m => m.phone.includes(phoneNumber.slice(-8)));
+      const isMember = members.some(m => m.userId === user.id);
 
-      if (guest && !member) {
-        onSuccess('guest');
-      } else if (member && member.role === 'admin') {
-        onSuccess('admin');
+      if (guest && !isMember) {
+        onSuccess('guest', guest.invitationToken);
       } else {
-        weddingStorage.setCurrentUser({
-          ...currentUser,
-          phone: fullPhone || currentUser.phone,
-        });
         onSuccess('couple');
       }
       onClose();
-    }, 700);
+    }, 450);
   };
 
   const handleOtpChange = (index: number, val: string) => {
-    if (val.length > 1) {
-      val = val.slice(-1);
-    }
+    if (val.length > 1) val = val.slice(-1);
     const newOtp = [...otp];
     newOtp[index] = val;
     setOtp(newOtp);
-
-    // Auto-advance
     if (val && index < 5) {
-      const nextInput = document.getElementById(`otp-input-${index + 1}`);
-      nextInput?.focus();
+      document.getElementById(`otp-input-${index + 1}`)?.focus();
     }
   };
 
   const handleQuickLogin = (role: 'couple' | 'admin' | 'guest') => {
     setError(null);
     if (role === 'couple') {
-      weddingStorage.setCurrentUser({
-        id: 'usr_meera_kapoor',
-        fullName: 'Meera Kapoor',
-        phone: '+91 98201 44512',
-        createdAt: new Date().toISOString(),
-      });
+      weddingStorage.loginOrRegisterUser('Meera Kapoor', '+91 98201 44512', 'usr_meera_kapoor');
       onSuccess('couple');
     } else if (role === 'admin') {
-      weddingStorage.setCurrentUser({
-        id: 'usr_suresh_kapoor',
-        fullName: 'Suresh Kapoor',
-        phone: '+91 98200 11223',
-        createdAt: new Date().toISOString(),
-      });
+      weddingStorage.loginOrRegisterUser('Suresh Kapoor', '+91 98200 11223', 'usr_suresh_kapoor');
       onSuccess('admin');
     } else {
-      onSuccess('guest');
+      onSuccess('guest', 'vows_sharma_7721');
     }
     onClose();
   };
@@ -137,7 +147,6 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
   return (
     <div className="fixed inset-0 z-50 bg-[#282622]/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="bg-[#FAF8F3] border border-[#E8E1D5] w-full max-w-md rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        {/* Header */}
         <div className="px-6 pt-6 pb-4 border-b border-[#E8E1D5] flex items-center justify-between">
           <div>
             <span className="font-serif tracking-widest text-[#B69A69] text-xs uppercase font-medium">VOWS Authentication</span>
@@ -146,6 +155,7 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
             </h3>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="w-8 h-8 rounded-full border border-[#E8E1D5] flex items-center justify-center text-[#81796D] hover:text-[#282622] hover:bg-[#F2EDE3] transition-colors"
           >
@@ -153,11 +163,12 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
           </button>
         </div>
 
-        {/* Development / Demo Mode Note */}
         <div className="bg-[#F2EDE3] px-6 py-2.5 border-b border-[#E8E1D5] text-[11px] text-[#81796D] flex items-start gap-2">
           <ShieldCheck className="w-3.5 h-3.5 text-[#B69A69] shrink-0 mt-0.5" />
           <span>
-            <strong>Demo & Staging Mode:</strong> In production, Supabase Auth sends live SMS via Twilio/MessageBird. In this environment, use instant verification code <strong>123456</strong> or quick 1-click profiles below.
+            {isSupabaseConfigured
+              ? 'Supabase Phone OTP Authentication is active.'
+              : 'Demo & Staging Mode: Use verification code 123456 or select a quick persona below.'}
           </span>
         </div>
 
@@ -171,6 +182,22 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
 
           {step === 'phone' ? (
             <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-[#81796D] mb-1.5 uppercase tracking-wider">
+                  Full Name
+                </label>
+                <div className="relative">
+                  <User className="w-4 h-4 text-[#81796D] absolute left-3 top-3 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={fullName}
+                    onChange={e => setFullName(e.target.value)}
+                    placeholder="Meera Kapoor"
+                    className="w-full pl-9 pr-3 py-2.5 bg-white border border-[#E8E1D5] rounded-xl text-sm text-[#282622] outline-none focus:border-[#B69A69]"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-medium text-[#81796D] mb-1.5 uppercase tracking-wider">
                   Mobile Number
@@ -196,17 +223,14 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
                       placeholder="98201 44512"
                       className="w-full pl-9 pr-3 py-2.5 text-sm text-[#282622] bg-transparent outline-none placeholder:text-[#81796D]/50 font-sans"
                       onKeyDown={e => e.key === 'Enter' && handleSendOtp()}
-                      autoFocus
                     />
                   </div>
                 </div>
-                <p className="text-[11px] text-[#81796D] mt-1.5">
-                  We will send a one-time passcode for secure access.
-                </p>
               </div>
 
               <button
-                onClick={() => handleSendOtp()}
+                type="button"
+                onClick={handleSendOtp}
                 disabled={loading}
                 className="w-full py-2.5 px-4 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
               >
@@ -214,13 +238,13 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
                 <ArrowRight className="w-4 h-4 text-[#B69A69]" />
               </button>
 
-              {/* Fast 1-Click Persona Access */}
               <div className="pt-4 mt-4 border-t border-[#E8E1D5]">
                 <p className="text-[11px] text-[#81796D] uppercase tracking-wider font-medium mb-2.5">
                   Instant Test Personas
                 </p>
                 <div className="grid grid-cols-3 gap-2">
                   <button
+                    type="button"
                     onClick={() => handleQuickLogin('couple')}
                     className="p-2 text-left rounded-lg border border-[#E8E1D5] bg-white hover:border-[#B69A69] hover:bg-[#FAF8F3] transition-all"
                   >
@@ -228,6 +252,7 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
                     <p className="text-[10px] text-[#81796D]">Owner View</p>
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleQuickLogin('admin')}
                     className="p-2 text-left rounded-lg border border-[#E8E1D5] bg-white hover:border-[#B69A69] hover:bg-[#FAF8F3] transition-all"
                   >
@@ -235,10 +260,11 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
                     <p className="text-[10px] text-[#81796D]">Admin Access</p>
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleQuickLogin('guest')}
                     className="p-2 text-left rounded-lg border border-[#E8E1D5] bg-white hover:border-[#B69A69] hover:bg-[#FAF8F3] transition-all"
                   >
-                    <p className="text-xs font-semibold text-[#282622]">Guest Household</p>
+                    <p className="text-xs font-semibold text-[#282622]">Guest</p>
                     <p className="text-[10px] text-[#81796D]">RSVP Portal</p>
                   </button>
                 </div>
@@ -247,15 +273,12 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
           ) : (
             <div className="space-y-4">
               <div className="text-center">
-                <p className="text-xs text-[#81796D]">
-                  Enter the 6-digit code sent to
-                </p>
+                <p className="text-xs text-[#81796D]">Enter the 6-digit code sent to</p>
                 <p className="text-sm font-medium text-[#282622]">
-                  {countryCode} {phoneNumber || '98201 44512'}
+                  {countryCode} {phoneNumber}
                 </p>
               </div>
 
-              {/* 6 Digit Input Boxes */}
               <div className="flex justify-center gap-2">
                 {otp.map((digit, idx) => (
                   <input
@@ -275,6 +298,7 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
                 <span>Didn't receive code?</span>
                 {canResend ? (
                   <button
+                    type="button"
                     onClick={() => {
                       setCountdown(30);
                       setCanResend(false);
@@ -289,6 +313,7 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
               </div>
 
               <button
+                type="button"
                 onClick={handleVerifyOtp}
                 disabled={loading}
                 className="w-full py-2.5 px-4 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
@@ -298,6 +323,7 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
               </button>
 
               <button
+                type="button"
                 onClick={() => setStep('phone')}
                 className="w-full text-xs text-[#81796D] hover:text-[#282622] transition-colors text-center"
               >

@@ -4,31 +4,29 @@ import {
   Shield,
   Plus,
   Search,
-  Phone,
-  Mail,
   CheckCircle2,
-  Clock,
   Trash2,
   Edit2,
-  UserCheck,
-  Send,
-  Eye,
-  UtensilsCrossed,
-  Filter
+  Copy,
+  Check,
+  ExternalLink
 } from 'lucide-react';
-import { Wedding, WeddingMember, GuestParty, UserRole, FamilySide, WeddingEvent } from '../../../types/wedding';
+import { Wedding, GuestParty, UserRole, FamilySide } from '../../../types/wedding';
 import { weddingStorage } from '../../../services/storage';
 
 interface PeopleTabProps {
   wedding: Wedding;
-  onSelectGuestRSVP?: (guestPartyId: string) => void;
   onOpenGuestPreview?: (token: string) => void;
 }
 
-export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: PeopleTabProps) {
+export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
   const [activeCategory, setActiveCategory] = useState<'admins' | 'guests'>('guests');
   const [searchQuery, setSearchQuery] = useState('');
   const [rsvpFilter, setRsvpFilter] = useState<'all' | 'completed' | 'pending'>('all');
+
+  const [confirmDeleteGuestId, setConfirmDeleteGuestId] = useState<string | null>(null);
+  const [confirmDeleteMemberId, setConfirmDeleteMemberId] = useState<string | null>(null);
+  const [copiedGuestId, setCopiedGuestId] = useState<string | null>(null);
 
   const members = weddingStorage.getMembers(wedding.id);
   const guests = weddingStorage.getGuestParties(wedding.id);
@@ -78,10 +76,9 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
     weddingStorage.updateMemberRole(memberId, nextRole);
   };
 
-  const handleRemoveMember = (memberId: string, name: string) => {
-    if (window.confirm(`Revoke administrator access for ${name}?`)) {
-      weddingStorage.removeMember(memberId);
-    }
+  const handleRemoveMember = (memberId: string) => {
+    weddingStorage.removeMember(memberId);
+    setConfirmDeleteMemberId(null);
   };
 
   // Add / Edit Guest handler
@@ -107,9 +104,9 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
         inviteStatus: 'created',
         invitedEventIds: selectedEventIds,
       });
-      setIsAddingGuest(false);
     }
 
+    setIsAddingGuest(false);
     setGuestName('');
     setGuestPhone('');
     setMaxAttendees(2);
@@ -127,10 +124,16 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
     setIsAddingGuest(true);
   };
 
-  const handleDeleteGuest = (gId: string, name: string) => {
-    if (window.confirm(`Remove household "${name}" and all associated RSVP responses?`)) {
-      weddingStorage.removeGuestParty(gId);
-    }
+  const handleDeleteGuest = (gId: string) => {
+    weddingStorage.removeGuestParty(gId);
+    setConfirmDeleteGuestId(null);
+  };
+
+  const handleCopyGuestLink = (g: GuestParty) => {
+    const url = `${window.location.origin}/?invite=${encodeURIComponent(g.invitationToken)}`;
+    navigator.clipboard.writeText(url);
+    setCopiedGuestId(g.id);
+    setTimeout(() => setCopiedGuestId(null), 2000);
   };
 
   // Filtered lists
@@ -155,7 +158,7 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
       {/* Top Header & Category Toggle */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E8E1D5]">
         <div>
-          <h3 className="font-serif text-2xl text-[#282622] font-semibold">People & Invitations</h3>
+          <h3 className="font-serif text-2xl text-[#282622] font-semibold">People & Access</h3>
           <p className="text-xs text-[#81796D]">
             Manage authorized family administrators and invited guest households with granular event access.
           </p>
@@ -164,6 +167,7 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
         {/* Category Segmented Control */}
         <div className="inline-flex p-1 bg-white rounded-xl border border-[#E8E1D5] shadow-xs self-start sm:self-auto">
           <button
+            type="button"
             onClick={() => setActiveCategory('guests')}
             className={`px-4 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
               activeCategory === 'guests'
@@ -175,6 +179,7 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
             <span>Guests ({guests.length})</span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveCategory('admins')}
             className={`px-4 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
               activeCategory === 'admins'
@@ -205,18 +210,21 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
           <div className="flex items-center gap-2 self-start sm:self-auto">
             <div className="flex items-center gap-1 bg-[#FAF8F3] p-1 rounded-xl border border-[#E8E1D5] text-xs">
               <button
+                type="button"
                 onClick={() => setRsvpFilter('all')}
                 className={`px-2.5 py-1 rounded-lg ${rsvpFilter === 'all' ? 'bg-white font-medium shadow-xs text-[#282622]' : 'text-[#81796D]'}`}
               >
                 All
               </button>
               <button
+                type="button"
                 onClick={() => setRsvpFilter('completed')}
                 className={`px-2.5 py-1 rounded-lg ${rsvpFilter === 'completed' ? 'bg-white font-medium shadow-xs text-[#83977B]' : 'text-[#81796D]'}`}
               >
                 RSVP Done
               </button>
               <button
+                type="button"
                 onClick={() => setRsvpFilter('pending')}
                 className={`px-2.5 py-1 rounded-lg ${rsvpFilter === 'pending' ? 'bg-white font-medium shadow-xs text-[#B69A69]' : 'text-[#81796D]'}`}
               >
@@ -225,6 +233,7 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
             </div>
 
             <button
+              type="button"
               onClick={() => {
                 setEditingGuest(null);
                 setGuestName('');
@@ -237,18 +246,19 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
               className="py-2 px-3.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium flex items-center gap-1.5 shadow-xs whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5 text-[#B69A69]" />
-              <span>+ Add Guest Household</span>
+              <span>Add Guest Household</span>
             </button>
           </div>
         )}
 
         {activeCategory === 'admins' && (
           <button
+            type="button"
             onClick={() => setIsInvitingAdmin(true)}
             className="py-2 px-3.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium flex items-center gap-1.5 shadow-xs whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5 text-[#B69A69]" />
-            <span>+ Invite Admin</span>
+            <span>Invite Admin</span>
           </button>
         )}
       </div>
@@ -256,14 +266,13 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
       {/* ======================= GUESTS SECTION ======================= */}
       {activeCategory === 'guests' && (
         <div className="space-y-4">
-          {/* Guest Add / Edit Modal */}
           {isAddingGuest && (
             <div className="p-6 bg-white rounded-2xl border border-[#B69A69] shadow-lg space-y-4 animate-in fade-in duration-150">
               <div className="flex items-center justify-between pb-2 border-b border-[#E8E1D5]">
                 <h4 className="font-serif text-xl font-semibold text-[#282622]">
                   {editingGuest ? 'Edit Guest Household' : 'Add New Guest Household'}
                 </h4>
-                <span className="text-xs text-[#81796D]">Admin Access Only</span>
+                <span className="text-xs text-[#81796D]">Generates Unique Invite Link</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
@@ -297,7 +306,7 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
                     min={1}
                     max={12}
                     value={maxAttendees}
-                    onChange={e => setMaxAttendees(parseInt(e.target.value) || 1)}
+                    onChange={e => setMaxAttendees(parseInt(e.target.value, 10) || 1)}
                     className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
                   />
                 </div>
@@ -313,7 +322,6 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
                   />
                 </div>
 
-                {/* Event Access Assignment */}
                 <div className="sm:col-span-3 pt-2">
                   <label className="block font-medium text-[#81796D] mb-2 uppercase tracking-wider text-[11px]">
                     Assign Invited Functions
@@ -348,16 +356,18 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
 
               <div className="flex justify-end gap-2 pt-3 border-t border-[#E8E1D5]">
                 <button
+                  type="button"
                   onClick={() => setIsAddingGuest(false)}
                   className="px-4 py-2 border border-[#E8E1D5] rounded-xl text-xs font-medium text-[#81796D]"
                 >
                   Cancel
                 </button>
                 <button
+                  type="button"
                   onClick={handleSaveGuest}
                   className="px-5 py-2 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium"
                 >
-                  {editingGuest ? 'Update Household' : 'Add Household'}
+                  {editingGuest ? 'Update Household' : 'Save & Generate Invite Link'}
                 </button>
               </div>
             </div>
@@ -391,6 +401,7 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
                       guestRSVPs.forEach(r => {
                         if (r.status === 'attending') totalConfirmed += r.attendeeCount;
                       });
+                      const isConfirming = confirmDeleteGuestId === guest.id;
 
                       return (
                         <tr key={guest.id} className="hover:bg-[#FAF8F3]/50 transition-colors">
@@ -432,40 +443,75 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
                             </span>
                           </td>
 
-                          <td className="py-3.5 px-4 text-right space-x-2">
-                            {onOpenGuestPreview && (
+                          <td className="py-3.5 px-4 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
                               <button
-                                onClick={() => onOpenGuestPreview(guest.invitationToken)}
-                                className="px-2 py-1 bg-[#FAF8F3] hover:bg-white border border-[#E8E1D5] rounded-lg text-[11px] font-medium text-[#282622] transition-colors"
-                                title="Open digital invitation link as this guest"
+                                type="button"
+                                onClick={() => handleCopyGuestLink(guest)}
+                                className="px-2 py-1 bg-white border border-[#E8E1D5] hover:border-[#B69A69] rounded-lg text-[11px] font-medium text-[#282622] inline-flex items-center gap-1"
+                                title="Copy guest invitation link"
                               >
-                                Test Portal
+                                {copiedGuestId === guest.id ? <Check className="w-3 h-3 text-[#83977B]" /> : <Copy className="w-3 h-3 text-[#81796D]" />}
+                                <span>{copiedGuestId === guest.id ? 'Copied' : 'Link'}</span>
                               </button>
-                            )}
 
-                            <button
-                              onClick={() => setInspectingGuest(guest)}
-                              className="px-2 py-1 bg-[#282622] text-white hover:bg-[#1F1E1B] rounded-lg text-[11px] font-medium transition-colors"
-                              title="View detailed RSVP and dietary preferences"
-                            >
-                              View RSVP
-                            </button>
+                              {onOpenGuestPreview && (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenGuestPreview(guest.invitationToken)}
+                                  className="px-2 py-1 bg-[#FAF8F3] hover:bg-white border border-[#E8E1D5] rounded-lg text-[11px] font-medium text-[#282622] transition-colors inline-flex items-center gap-1"
+                                  title="Open working invitation link"
+                                >
+                                  <ExternalLink className="w-3 h-3 text-[#B69A69]" />
+                                  <span>Open</span>
+                                </button>
+                              )}
 
-                            <button
-                              onClick={() => handleStartEditGuest(guest)}
-                              className="p-1 text-[#81796D] hover:text-[#282622]"
-                              title="Edit guest details"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
+                              <button
+                                type="button"
+                                onClick={() => setInspectingGuest(guest)}
+                                className="px-2 py-1 bg-[#282622] text-white hover:bg-[#1F1E1B] rounded-lg text-[11px] font-medium transition-colors"
+                              >
+                                View RSVP
+                              </button>
 
-                            <button
-                              onClick={() => handleDeleteGuest(guest.id, guest.primaryName)}
-                              className="p-1 text-[#81796D] hover:text-red-600"
-                              title="Delete household"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditGuest(guest)}
+                                className="p-1 text-[#81796D] hover:text-[#282622]"
+                                title="Edit guest details"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+
+                              {isConfirming ? (
+                                <span className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteGuest(guest.id)}
+                                    className="px-2 py-0.5 bg-red-600 text-white rounded text-[10px]"
+                                  >
+                                    Delete
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteGuestId(null)}
+                                    className="px-1.5 py-0.5 border border-[#E8E1D5] rounded text-[10px]"
+                                  >
+                                    Cancel
+                                  </button>
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteGuestId(guest.id)}
+                                  className="p-1 text-[#81796D] hover:text-red-600"
+                                  title="Delete household"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -481,7 +527,6 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
       {/* ======================= ADMINS SECTION ======================= */}
       {activeCategory === 'admins' && (
         <div className="space-y-4">
-          {/* Invite Admin Form Box */}
           {isInvitingAdmin && (
             <div className="p-6 bg-white rounded-2xl border border-[#B69A69] shadow-lg space-y-4 animate-in fade-in duration-150">
               <div className="flex items-center justify-between pb-2 border-b border-[#E8E1D5]">
@@ -517,7 +562,7 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
                   <label className="block font-medium text-[#81796D] mb-1">Role</label>
                   <select
                     value={adminRole}
-                    onChange={e => setAdminRole(e.target.value as any)}
+                    onChange={e => setAdminRole(e.target.value as UserRole)}
                     className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
                   >
                     <option value="owner">Owner (Full Privilege)</option>
@@ -530,7 +575,7 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
                   <label className="block font-medium text-[#81796D] mb-1">Wedding Side</label>
                   <select
                     value={adminSide}
-                    onChange={e => setAdminSide(e.target.value as any)}
+                    onChange={e => setAdminSide(e.target.value as FamilySide)}
                     className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
                   >
                     <option value="bride">Bride's Family</option>
@@ -542,16 +587,18 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
 
               <div className="flex justify-end gap-2 pt-2 border-t border-[#E8E1D5]">
                 <button
+                  type="button"
                   onClick={() => setIsInvitingAdmin(false)}
                   className="px-4 py-2 border border-[#E8E1D5] rounded-xl text-xs font-medium text-[#81796D]"
                 >
                   Cancel
                 </button>
                 <button
+                  type="button"
                   onClick={handleInviteAdmin}
                   className="px-5 py-2 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium"
                 >
-                  Send Admin Invitation
+                  Add Administrator
                 </button>
               </div>
             </div>
@@ -572,51 +619,76 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E8E1D5]">
-                  {filteredAdmins.map(admin => (
-                    <tr key={admin.id} className="hover:bg-[#FAF8F3]/50 transition-colors">
-                      <td className="py-3.5 px-4 font-medium text-[#282622]">
-                        <p className="font-serif text-sm font-semibold">{admin.name}</p>
-                      </td>
-                      <td className="py-3.5 px-4 text-[#81796D] font-mono tabular-nums">
-                        {admin.phone}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span
-                          className={`px-2.5 py-1 rounded-md text-[10px] uppercase tracking-wider font-semibold border ${
-                            admin.role === 'owner'
-                              ? 'bg-[#B69A69]/15 text-[#8a7246] border-[#B69A69]/30'
-                              : 'bg-slate-100 text-slate-800 border-slate-200'
-                          }`}
-                        >
-                          {admin.role}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 capitalize text-[#81796D]">
-                        {admin.side}'s Side
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className="text-[#83977B] font-medium flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Active</span>
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-right space-x-2">
-                        <button
-                          onClick={() => handleChangeRole(admin.id, admin.role)}
-                          className="px-2 py-1 bg-white border border-[#E8E1D5] hover:border-[#B69A69] rounded-lg text-[11px] font-medium text-[#282622] transition-colors"
-                        >
-                          Change Role
-                        </button>
-                        <button
-                          onClick={() => handleRemoveMember(admin.id, admin.name)}
-                          className="p-1 text-[#81796D] hover:text-red-600 transition-colors"
-                          title="Revoke access"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {filteredAdmins.map(admin => {
+                    const isConfirming = confirmDeleteMemberId === admin.id;
+                    return (
+                      <tr key={admin.id} className="hover:bg-[#FAF8F3]/50 transition-colors">
+                        <td className="py-3.5 px-4 font-medium text-[#282622]">
+                          <p className="font-serif text-sm font-semibold">{admin.name}</p>
+                        </td>
+                        <td className="py-3.5 px-4 text-[#81796D] font-mono tabular-nums">
+                          {admin.phone}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span
+                            className={`px-2.5 py-1 rounded-md text-[10px] uppercase tracking-wider font-semibold border ${
+                              admin.role === 'owner'
+                                ? 'bg-[#B69A69]/15 text-[#8a7246] border-[#B69A69]/30'
+                                : 'bg-slate-100 text-slate-800 border-slate-200'
+                            }`}
+                          >
+                            {admin.role}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 capitalize text-[#81796D]">
+                          {admin.side}'s Side
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span className="text-[#83977B] font-medium flex items-center gap-1">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Active</span>
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-right space-x-2">
+                          <button
+                            type="button"
+                            onClick={() => handleChangeRole(admin.id, admin.role)}
+                            className="px-2 py-1 bg-white border border-[#E8E1D5] hover:border-[#B69A69] rounded-lg text-[11px] font-medium text-[#282622] transition-colors"
+                          >
+                            Change Role
+                          </button>
+
+                          {isConfirming ? (
+                            <span className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveMember(admin.id)}
+                                className="px-2 py-0.5 bg-red-600 text-white rounded text-[10px]"
+                              >
+                                Remove
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteMemberId(null)}
+                                className="px-1.5 py-0.5 border border-[#E8E1D5] rounded text-[10px]"
+                              >
+                                Cancel
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteMemberId(admin.id)}
+                              className="p-1 text-[#81796D] hover:text-red-600 transition-colors"
+                              title="Revoke access"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -638,6 +710,7 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
                 </h4>
               </div>
               <button
+                type="button"
                 onClick={() => setInspectingGuest(null)}
                 className="w-7 h-7 rounded-full border border-[#E8E1D5] flex items-center justify-center text-[#81796D] hover:bg-[#FAF8F3]"
               >
@@ -702,6 +775,7 @@ export function PeopleTab({ wedding, onSelectGuestRSVP, onOpenGuestPreview }: Pe
 
             <div className="px-6 py-3 bg-[#F2EDE3] border-t border-[#E8E1D5] flex justify-end">
               <button
+                type="button"
                 onClick={() => setInspectingGuest(null)}
                 className="px-4 py-1.5 bg-[#282622] text-white rounded-xl text-xs"
               >

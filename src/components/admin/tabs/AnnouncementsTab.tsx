@@ -1,15 +1,12 @@
 import { useState } from 'react';
 import {
-  Bell,
   Plus,
   Pin,
   Trash2,
-  Calendar,
-  AlertTriangle,
-  CheckCircle2,
+  Edit2,
   Send,
-  Eye,
-  Megaphone
+  Megaphone,
+  Check
 } from 'lucide-react';
 import { Wedding, Announcement, PriorityLevel } from '../../../types/wedding';
 import { weddingStorage } from '../../../services/storage';
@@ -24,38 +21,66 @@ export function AnnouncementsTab({ wedding }: AnnouncementsTabProps) {
   const currentUser = weddingStorage.getCurrentUser();
 
   const [isComposing, setIsComposing] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [targetEventId, setTargetEventId] = useState<string>('all');
   const [priority, setPriority] = useState<PriorityLevel>('normal');
 
-  const handleCreateAnnouncement = () => {
-    if (!title.trim() || !message.trim()) return;
-
-    weddingStorage.createAnnouncement({
-      weddingId: wedding.id,
-      title: title.trim(),
-      message: message.trim(),
-      authorName: currentUser.fullName,
-      eventId: targetEventId === 'all' ? null : targetEventId,
-      priority,
-      isPublished: true,
-    });
-
+  const resetForm = () => {
     setTitle('');
     setMessage('');
     setTargetEventId('all');
     setPriority('normal');
+    setEditingId(null);
     setIsComposing(false);
+  };
+
+  const handleStartEdit = (ann: Announcement) => {
+    setEditingId(ann.id);
+    setTitle(ann.title);
+    setMessage(ann.message);
+    setTargetEventId(ann.eventId || 'all');
+    setPriority(ann.priority);
+    setIsComposing(true);
+  };
+
+  const handleSaveAnnouncement = () => {
+    if (!title.trim() || !message.trim()) return;
+
+    if (editingId) {
+      weddingStorage.updateAnnouncement(editingId, {
+        title: title.trim(),
+        message: message.trim(),
+        eventId: targetEventId === 'all' ? null : targetEventId,
+        priority,
+      });
+    } else {
+      weddingStorage.createAnnouncement({
+        weddingId: wedding.id,
+        title: title.trim(),
+        message: message.trim(),
+        authorName: currentUser?.fullName || wedding.brideName,
+        eventId: targetEventId === 'all' ? null : targetEventId,
+        priority,
+        isPublished: true,
+      });
+    }
+
+    resetForm();
   };
 
   const handleTogglePin = (id: string) => {
     weddingStorage.toggleAnnouncementPin(id);
   };
 
-  const handleDelete = (id: string) => {
-    if (window.confirm('Delete this announcement?')) {
-      weddingStorage.deleteAnnouncement(id);
+  const handleConfirmDelete = (id: string) => {
+    weddingStorage.deleteAnnouncement(id);
+    setConfirmDeleteId(null);
+    if (editingId === id) {
+      resetForm();
     }
   };
 
@@ -71,11 +96,14 @@ export function AnnouncementsTab({ wedding }: AnnouncementsTabProps) {
         </div>
 
         <button
-          onClick={() => setIsComposing(true)}
+          onClick={() => {
+            resetForm();
+            setIsComposing(true);
+          }}
           className="py-2 px-3.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 shadow-xs self-start sm:self-auto"
         >
           <Plus className="w-3.5 h-3.5 text-[#B69A69]" />
-          <span>+ Create Announcement</span>
+          <span>Create Announcement</span>
         </button>
       </div>
 
@@ -83,7 +111,9 @@ export function AnnouncementsTab({ wedding }: AnnouncementsTabProps) {
       {isComposing && (
         <div className="p-6 bg-white rounded-2xl border border-[#B69A69] shadow-lg space-y-4 animate-in fade-in duration-150">
           <div className="flex items-center justify-between pb-2 border-b border-[#E8E1D5]">
-            <h4 className="font-serif text-xl font-semibold text-[#282622]">Compose New Announcement</h4>
+            <h4 className="font-serif text-xl font-semibold text-[#282622]">
+              {editingId ? 'Edit Announcement' : 'Compose New Announcement'}
+            </h4>
             <span className="text-xs text-[#81796D]">Instant Guest Feed</span>
           </div>
 
@@ -121,7 +151,7 @@ export function AnnouncementsTab({ wedding }: AnnouncementsTabProps) {
                 <label className="block font-medium text-[#81796D] mb-1">Priority Level</label>
                 <select
                   value={priority}
-                  onChange={e => setPriority(e.target.value as any)}
+                  onChange={e => setPriority(e.target.value as PriorityLevel)}
                   className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
                 >
                   <option value="normal">Normal Broadcast</option>
@@ -145,17 +175,19 @@ export function AnnouncementsTab({ wedding }: AnnouncementsTabProps) {
 
           <div className="flex justify-end gap-2 pt-3 border-t border-[#E8E1D5]">
             <button
-              onClick={() => setIsComposing(false)}
+              type="button"
+              onClick={resetForm}
               className="px-4 py-2 border border-[#E8E1D5] rounded-xl text-xs font-medium text-[#81796D]"
             >
               Cancel
             </button>
             <button
-              onClick={handleCreateAnnouncement}
+              type="button"
+              onClick={handleSaveAnnouncement}
               className="px-5 py-2 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium flex items-center gap-1.5 shadow-xs"
             >
-              <Send className="w-3.5 h-3.5 text-[#B69A69]" />
-              <span>Publish Broadcast</span>
+              {editingId ? <Check className="w-3.5 h-3.5 text-[#83977B]" /> : <Send className="w-3.5 h-3.5 text-[#B69A69]" />}
+              <span>{editingId ? 'Save Changes' : 'Publish Broadcast'}</span>
             </button>
           </div>
         </div>
@@ -174,6 +206,8 @@ export function AnnouncementsTab({ wedding }: AnnouncementsTabProps) {
         ) : (
           announcements.map(ann => {
             const associatedEvent = ann.eventId ? events.find(e => e.id === ann.eventId) : null;
+            const isConfirming = confirmDeleteId === ann.id;
+
             return (
               <div
                 key={ann.id}
@@ -194,7 +228,7 @@ export function AnnouncementsTab({ wedding }: AnnouncementsTabProps) {
                           : 'bg-[#FAF8F3] text-[#81796D] border border-[#E8E1D5]'
                       }`}
                     >
-                      {ann.priority === 'pinned' ? '📌 Pinned Broadcast' : ann.priority.toUpperCase()}
+                      {ann.priority === 'pinned' ? 'Pinned Broadcast' : ann.priority.toUpperCase()}
                     </span>
                     <span className="text-xs text-[#81796D]">·</span>
                     <span className="text-xs text-[#81796D]">
@@ -214,22 +248,56 @@ export function AnnouncementsTab({ wedding }: AnnouncementsTabProps) {
                   <p className="text-xs sm:text-sm text-[#282622] leading-relaxed whitespace-pre-line">{ann.message}</p>
                 </div>
 
-                <div className="pt-2 flex items-center justify-between border-t border-[#E8E1D5]/60 text-xs">
-                  <button
-                    onClick={() => handleTogglePin(ann.id)}
-                    className="flex items-center gap-1.5 text-[#81796D] hover:text-[#282622] transition-colors"
-                  >
-                    <Pin className={`w-3.5 h-3.5 ${ann.priority === 'pinned' ? 'text-[#B69A69] fill-[#B69A69]' : ''}`} />
-                    <span>{ann.priority === 'pinned' ? 'Unpin Announcement' : 'Pin to Top'}</span>
-                  </button>
+                <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-[#E8E1D5]/60 text-xs">
+                  <div className="flex items-center gap-4">
+                    <button
+                      type="button"
+                      onClick={() => handleTogglePin(ann.id)}
+                      className="flex items-center gap-1.5 text-[#81796D] hover:text-[#282622] transition-colors"
+                    >
+                      <Pin className={`w-3.5 h-3.5 ${ann.priority === 'pinned' ? 'text-[#B69A69] fill-[#B69A69]' : ''}`} />
+                      <span>{ann.priority === 'pinned' ? 'Unpin' : 'Pin to Top'}</span>
+                    </button>
 
-                  <button
-                    onClick={() => handleDelete(ann.id)}
-                    className="p-1 text-[#81796D] hover:text-red-600 transition-colors"
-                    title="Delete announcement"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => handleStartEdit(ann)}
+                      className="flex items-center gap-1.5 text-[#81796D] hover:text-[#282622] transition-colors"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                      <span>Edit</span>
+                    </button>
+                  </div>
+
+                  {isConfirming ? (
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-red-700 font-medium">Delete this announcement?</span>
+                      <button
+                        type="button"
+                        onClick={() => handleConfirmDelete(ann.id)}
+                        className="px-2.5 py-1 bg-red-600 text-white hover:bg-red-700 rounded-lg text-[11px] font-medium transition-colors"
+                      >
+                        Yes, Delete
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="px-2.5 py-1 border border-[#E8E1D5] bg-white text-[#81796D] hover:text-[#282622] rounded-lg text-[11px] font-medium transition-colors"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(ann.id)}
+                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[#81796D] hover:text-red-600 hover:bg-red-50 transition-colors"
+                      title="Delete announcement"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete</span>
+                    </button>
+                  )}
                 </div>
               </div>
             );

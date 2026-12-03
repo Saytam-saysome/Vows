@@ -10,10 +10,9 @@ import {
   ExternalLink,
   Menu,
   X,
-  Sparkles,
   BarChart3,
   LogOut,
-  MapPin
+  ArrowLeft
 } from 'lucide-react';
 import { Wedding, UserProfile } from '../../types/wedding';
 import { weddingStorage } from '../../services/storage';
@@ -32,7 +31,9 @@ interface AdminWorkspaceProps {
   currentUser: UserProfile;
   onSwitchWedding: (newWeddingId: string) => void;
   onBackToDashboard: () => void;
-  onOpenGuestPortal: (token?: string) => void;
+  onLogout: () => void;
+  onOpenGuestPortal: (token?: string, eventId?: string) => void;
+  onOpenEventLink: (eventId: string) => void;
   onOpenSupabaseModal: () => void;
 }
 
@@ -41,26 +42,29 @@ export function AdminWorkspace({
   currentUser,
   onSwitchWedding,
   onBackToDashboard,
+  onLogout,
   onOpenGuestPortal,
+  onOpenEventLink,
   onOpenSupabaseModal,
 }: AdminWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<string>('overview');
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [wedding, setWedding] = useState<Wedding | undefined>(weddingStorage.getWeddingById(weddingId));
-  const [allWeddings, setAllWeddings] = useState<Wedding[]>(weddingStorage.getWeddings());
+  const [allWeddings, setAllWeddings] = useState<Wedding[]>(weddingStorage.getWeddingsForUser(currentUser));
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isWeddingDropdownOpen, setIsWeddingDropdownOpen] = useState(false);
 
   const loadData = () => {
     setWedding(weddingStorage.getWeddingById(weddingId));
-    setAllWeddings(weddingStorage.getWeddings());
+    const userWeddings = weddingStorage.getWeddingsForUser(currentUser);
+    setAllWeddings(userWeddings.length > 0 ? userWeddings : weddingStorage.getWeddings());
   };
 
   useEffect(() => {
     loadData();
     window.addEventListener('vows_database_change', loadData);
     return () => window.removeEventListener('vows_database_change', loadData);
-  }, [weddingId]);
+  }, [weddingId, currentUser.id]);
 
   if (!wedding) {
     return (
@@ -83,7 +87,7 @@ export function AdminWorkspace({
     { id: 'events', label: 'Celebrations', icon: Calendar },
     { id: 'people', label: 'People & Access', icon: Users },
     { id: 'announcements', label: 'Announcements', icon: Bell },
-    { id: 'invitations', label: 'Invitations', icon: Send },
+    { id: 'invitations', label: 'Invitations & Links', icon: Send },
     { id: 'analytics', label: 'Dietary & Headcounts', icon: BarChart3 },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
@@ -101,6 +105,7 @@ export function AdminWorkspace({
         {/* Left: Mobile menu toggle + Wedding selector */}
         <div className="flex items-center gap-3">
           <button
+            type="button"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             className="md:hidden p-1.5 rounded-lg border border-[#E8E1D5] text-[#81796D]"
           >
@@ -110,6 +115,7 @@ export function AdminWorkspace({
           {/* Wedding Switcher Dropdown */}
           <div className="relative">
             <button
+              type="button"
               onClick={() => setIsWeddingDropdownOpen(!isWeddingDropdownOpen)}
               className="flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-[#FAF8F3] border border-transparent hover:border-[#E8E1D5] transition-colors text-left"
             >
@@ -138,6 +144,7 @@ export function AdminWorkspace({
                 {allWeddings.map(w => (
                   <button
                     key={w.id}
+                    type="button"
                     onClick={() => {
                       onSwitchWedding(w.id);
                       setIsWeddingDropdownOpen(false);
@@ -164,23 +171,25 @@ export function AdminWorkspace({
         </div>
 
         {/* Right Action Items */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <button
+            type="button"
             onClick={() => onOpenGuestPortal()}
-            className="py-1.5 px-3 bg-[#FAF8F3] hover:bg-[#F2EDE3] border border-[#E8E1D5] text-[#282622] rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap shadow-2xs"
-            title="Open digital guest portal in new preview"
+            className="py-1.5 px-3 bg-[#FAF8F3] hover:bg-[#F2EDE3] border border-[#E8E1D5] text-[#282622] rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap"
+            title="Preview Guest Invitation Portal"
           >
             <ExternalLink className="w-3.5 h-3.5 text-[#B69A69]" />
-            <span className="hidden sm:inline">Guest Portal Preview</span>
+            <span className="hidden sm:inline">Preview Guest Portal</span>
           </button>
 
           <button
+            type="button"
             onClick={onBackToDashboard}
             className="py-1.5 px-3 border border-[#E8E1D5] hover:border-[#282622] text-[#81796D] hover:text-[#282622] rounded-xl text-xs transition-colors flex items-center gap-1.5"
             title="Return to Couple Hub"
           >
-            <LogOut className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Couple Hub</span>
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">Your Weddings</span>
           </button>
         </div>
       </header>
@@ -211,6 +220,7 @@ export function AdminWorkspace({
                 return (
                   <button
                     key={item.id}
+                    type="button"
                     onClick={() => handleTabClick(item.id)}
                     className={`w-full px-3 py-2.5 rounded-xl text-xs font-medium flex items-center gap-3 transition-colors text-left ${
                       isActive
@@ -226,15 +236,26 @@ export function AdminWorkspace({
             </nav>
           </div>
 
-          {/* User Profile Info in Sidebar */}
-          <div className="pt-4 border-t border-[#E8E1D5] px-2 flex items-center gap-3 text-xs">
-            <div className="w-8 h-8 rounded-full bg-[#FAF8F3] border border-[#E8E1D5] flex items-center justify-center font-serif text-sm font-semibold text-[#B69A69]">
-              {currentUser.fullName.charAt(0)}
+          {/* User Profile + Sign Out in Sidebar */}
+          <div className="pt-4 border-t border-[#E8E1D5] px-2 flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-[#FAF8F3] border border-[#E8E1D5] flex items-center justify-center font-serif text-sm font-semibold text-[#B69A69] shrink-0">
+                {currentUser.fullName.charAt(0)}
+              </div>
+              <div className="truncate">
+                <p className="font-medium text-[#282622] truncate">{currentUser.fullName}</p>
+                <p className="text-[10px] text-[#81796D] truncate">{currentUser.phone}</p>
+              </div>
             </div>
-            <div className="truncate">
-              <p className="font-medium text-[#282622] truncate">{currentUser.fullName}</p>
-              <p className="text-[10px] text-[#81796D] truncate">Owner Access</p>
-            </div>
+
+            <button
+              type="button"
+              onClick={onLogout}
+              className="p-1.5 rounded-lg text-[#81796D] hover:text-[#282622] hover:bg-[#FAF8F3] transition-colors shrink-0"
+              title="Sign Out"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
           </div>
         </aside>
 
@@ -244,6 +265,7 @@ export function AdminWorkspace({
             <EventDetailEditor
               eventId={selectedEventId}
               onBack={() => setSelectedEventId(null)}
+              onOpenEventLink={onOpenEventLink}
             />
           ) : (
             <>
@@ -259,6 +281,7 @@ export function AdminWorkspace({
                 <EventsTab
                   wedding={wedding}
                   onSelectEvent={id => setSelectedEventId(id)}
+                  onOpenEventLink={onOpenEventLink}
                 />
               )}
 
@@ -276,7 +299,8 @@ export function AdminWorkspace({
               {activeTab === 'invitations' && (
                 <InvitationsTab
                   wedding={wedding}
-                  onOpenGuestPortal={token => onOpenGuestPortal(token)}
+                  onOpenGuestPortal={(token, evtId) => onOpenGuestPortal(token, evtId)}
+                  onOpenEventLink={onOpenEventLink}
                 />
               )}
 

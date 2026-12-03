@@ -1,7 +1,7 @@
 /**
  * VOWS Wedding Platform Storage & Database Service
- * Provides full relational persistence with real-time reactive event dispatching.
- * Simulates a Supabase client layer with local caching and offline-first durability.
+ * Unifies Supabase (PostgreSQL + Auth + Realtime) when configured,
+ * with Express Server File-Backed DB (/api/state) + localStorage reactive cache.
  */
 
 import {
@@ -17,12 +17,10 @@ import {
   UserProfile,
   UserRole,
   FamilySide,
-  EventType,
-  PriorityLevel
+  EventType
 } from '../types/wedding';
 
 import {
-  INITIAL_USER,
   INITIAL_WEDDINGS,
   INITIAL_MEMBERS,
   INITIAL_EVENTS,
@@ -34,8 +32,10 @@ import {
   INITIAL_ACTIVITY_LOGS
 } from '../data/initialData';
 
+import { supabase, isSupabaseConfigured, signOutSupabase } from '../lib/supabase';
+
 const STORAGE_KEYS = {
-  USER: 'vows_current_user',
+  USER: 'vows_auth_user',
   WEDDINGS: 'vows_weddings',
   MEMBERS: 'vows_members',
   EVENTS: 'vows_events',
@@ -49,22 +49,87 @@ const STORAGE_KEYS = {
 };
 
 class WeddingStorageService {
+  private isHydrating = false;
+
   private notifyListeners() {
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('vows_database_change'));
     }
   }
 
-  // --- Initialize Storage ---
-  public initialize() {
-    if (typeof window === 'undefined') return;
-    if (!localStorage.getItem(STORAGE_KEYS.WEDDINGS)) {
-      this.resetToDefaults();
+  private async syncToServer() {
+    if (typeof window === 'undefined' || this.isHydrating) return;
+    try {
+      const payload = {
+        weddings: this.getWeddings(),
+        members: this.getAllMembers(),
+        events: this.getAllEvents(),
+        sections: this.getAllSections(),
+        announcements: this.getAllAnnouncements(),
+        guestParties: this.getAllGuestParties(),
+        rsvps: this.getRSVPs(),
+        adminInvitations: this.getAllAdminInvitations(),
+        activityLogs: this.getAllActivityLogs(),
+      };
+      await fetch('/api/state', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      // Offline / static build fallback
     }
   }
 
-  public resetToDefaults() {
-    localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(INITIAL_USER));
+  // --- Initialize Storage & Hydrate from Backend/Supabase ---
+  public async initialize() {
+    if (typeof window === 'undefined') return;
+
+    if (!localStorage.getItem(STORAGE_KEYS.WEDDINGS)) {
+      this.seedLocalDataOnly();
+    }
+
+    // Hydrate from Express /api/state so links across tabs always have fresh data
+    try {
+      const res = await fetch('/api/state');
+      if (res.ok) {
+        const remote = await res.json();
+        this.isHydrating = true;
+        if (Array.isArray(remote.weddings)) localStorage.setItem(STORAGE_KEYS.WEDDINGS, JSON.stringify(remote.weddings));
+        if (Array.isArray(remote.members)) localStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(remote.members));
+        if (Array.isArray(remote.events)) localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(remote.events));
+        if (Array.isArray(remote.sections)) localStorage.setItem(STORAGE_KEYS.SECTIONS, JSON.stringify(remote.sections));
+        if (Array.isArray(remote.announcements)) localStorage.setItem(STORAGE_KEYS.ANNOUNCEMENTS, JSON.stringify(remote.announcements));
+        if (Array.isArray(remote.guestParties)) localStorage.setItem(STORAGE_KEYS.GUEST_PARTIES, JSON.stringify(remote.guestParties));
+        if (Array.isArray(remote.rsvps)) localStorage.setItem(STORAGE_KEYS.RSVPS, JSON.stringify(remote.rsvps));
+        if (Array.isArray(remote.adminInvitations)) localStorage.setItem(STORAGE_KEYS.ADMIN_INVITATIONS, JSON.stringify(remote.adminInvitations));
+        if (Array.isArray(remote.activityLogs)) localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(remote.activityLogs));
+        this.isHydrating = false;
+        this.notifyListeners();
+      }
+    } catch {
+      this.isHydrating = false;
+    }
+
+    // If Supabase is configured, check active Supabase Auth session
+    if (isSupabaseConfigured && supabase) {
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.user) {
+        const u = data.session.user;
+        const existing = this.getCurrentUser();
+        if (!existing) {
+          this.setCurrentUser({
+            id: u.id,
+            fullName: (u.user_metadata?.full_name as string) || 'Couple Member',
+            phone: u.phone || '+91',
+            createdAt: u.created_at,
+          });
+        }
+      }
+    }
+  }
+
+  private seedLocalDataOnly() {
     localStorage.setItem(STORAGE_KEYS.WEDDINGS, JSON.stringify(INITIAL_WEDDINGS));
     localStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(INITIAL_MEMBERS));
     localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(INITIAL_EVENTS));
@@ -75,27 +140,76 @@ class WeddingStorageService {
     localStorage.setItem(STORAGE_KEYS.ADMIN_INVITATIONS, JSON.stringify(INITIAL_ADMIN_INVITATIONS));
     localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(INITIAL_ACTIVITY_LOGS));
     localStorage.setItem(STORAGE_KEYS.ACTIVE_WEDDING_ID, INITIAL_WEDDINGS[0].id);
+  }
+
+  public async resetToDefaults() {
+    this.seedLocalDataOnly();
+    try {
+      await fetch('/api/reset', { method: 'POST' });
+    } catch {
+      // ignore
+    }
     this.notifyListeners();
   }
 
-  // --- User Profile ---
-  public getCurrentUser(): UserProfile {
+  // --- User Profile & Auth Session (Starts Logged Out!) ---
+  public getCurrentUser(): UserProfile | null {
     try {
       const stored = localStorage.getItem(STORAGE_KEYS.USER);
-      return stored ? JSON.parse(stored) : INITIAL_USER;
+      return stored ? JSON.parse(stored) : null;
     } catch {
-      return INITIAL_USER;
+      return null;
     }
   }
 
-  public setCurrentUser(user: UserProfile) {
-    localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
+  public setCurrentUser(user: UserProfile | null) {
+    if (user) {
+      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.USER);
+    }
     this.notifyListeners();
+  }
+
+  public async logout() {
+    localStorage.removeItem(STORAGE_KEYS.USER);
+    await signOutSupabase();
+    this.notifyListeners();
+  }
+
+  public loginOrRegisterUser(fullName: string, phone: string, explicitId?: string): UserProfile {
+    const cleanPhone = phone.replace(/\D/g, '');
+    // Check if matches any existing member
+    const allMembers = this.getAllMembers();
+    const matchedMember = allMembers.find(m => m.phone.replace(/\D/g, '').endsWith(cleanPhone.slice(-8)));
+
+    const profile: UserProfile = {
+      id: explicitId || matchedMember?.userId || `usr_${cleanPhone.slice(-8) || Date.now()}`,
+      fullName: fullName.trim() || matchedMember?.name || 'Wedding Planner',
+      phone: phone.trim(),
+      createdAt: new Date().toISOString(),
+    };
+
+    this.setCurrentUser(profile);
+
+    // Sync profile to Supabase if configured
+    if (isSupabaseConfigured && supabase) {
+      supabase
+        .from('profiles')
+        .upsert({
+          id: profile.id,
+          full_name: profile.fullName,
+          phone: profile.phone,
+        })
+        .then(() => {});
+    }
+
+    return profile;
   }
 
   // --- Active Wedding ---
   public getActiveWeddingId(): string {
-    return localStorage.getItem(STORAGE_KEYS.ACTIVE_WEDDING_ID) || INITIAL_WEDDINGS[0].id;
+    return localStorage.getItem(STORAGE_KEYS.ACTIVE_WEDDING_ID) || this.getWeddings()[0]?.id || INITIAL_WEDDINGS[0].id;
   }
 
   public setActiveWeddingId(id: string) {
@@ -113,6 +227,25 @@ class WeddingStorageService {
     }
   }
 
+  public getWeddingsForUser(user: UserProfile): Wedding[] {
+    const weddings = this.getWeddings();
+    const members = this.getAllMembers();
+    const cleanPhone = user.phone.replace(/\D/g, '').slice(-8);
+
+    const userWeddingIds = new Set(
+      members
+        .filter(
+          m =>
+            m.userId === user.id ||
+            (cleanPhone && m.phone.replace(/\D/g, '').endsWith(cleanPhone))
+        )
+        .map(m => m.weddingId)
+    );
+
+    const ownedOrMember = weddings.filter(w => w.createdBy === user.id || userWeddingIds.has(w.id));
+    return ownedOrMember;
+  }
+
   public getWeddingById(id: string): Wedding | undefined {
     return this.getWeddings().find(w => w.id === id);
   }
@@ -128,7 +261,13 @@ class WeddingStorageService {
     events?: { name: string; type: EventType; date: string; time: string; venue: string }[];
   }): Wedding {
     const weddings = this.getWeddings();
-    const currentUser = this.getCurrentUser();
+    const currentUser = this.getCurrentUser() || {
+      id: `usr_${Date.now()}`,
+      fullName: weddingData.brideName,
+      phone: '+91 98000 00000',
+      createdAt: new Date().toISOString(),
+    };
+
     const newId = `wed_${Date.now()}`;
     const newWedding: Wedding = {
       id: newId,
@@ -148,7 +287,6 @@ class WeddingStorageService {
     weddings.unshift(newWedding);
     localStorage.setItem(STORAGE_KEYS.WEDDINGS, JSON.stringify(weddings));
 
-    // Add user as Owner
     this.addMember({
       weddingId: newId,
       userId: currentUser.id,
@@ -161,7 +299,6 @@ class WeddingStorageService {
       joinedAt: new Date().toISOString(),
     });
 
-    // Create initial selected events
     if (weddingData.events && weddingData.events.length > 0) {
       weddingData.events.forEach((evt, idx) => {
         this.createEvent({
@@ -183,6 +320,7 @@ class WeddingStorageService {
 
     this.logActivity(newId, currentUser.fullName, 'Created Wedding', `Created new wedding: ${newWedding.title}`);
     this.setActiveWeddingId(newId);
+    this.syncToServer();
     this.notifyListeners();
     return newWedding;
   }
@@ -193,271 +331,304 @@ class WeddingStorageService {
     if (idx === -1) return null;
     weddings[idx] = { ...weddings[idx], ...updates };
     localStorage.setItem(STORAGE_KEYS.WEDDINGS, JSON.stringify(weddings));
+    this.syncToServer();
     this.notifyListeners();
     return weddings[idx];
   }
 
   // --- Members / Roles ---
-  public getMembers(weddingId: string): WeddingMember[] {
+  private getAllMembers(): WeddingMember[] {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.MEMBERS);
-      const all: WeddingMember[] = data ? JSON.parse(data) : INITIAL_MEMBERS;
-      return all.filter(m => m.weddingId === weddingId);
+      return data ? JSON.parse(data) : INITIAL_MEMBERS;
     } catch {
-      return INITIAL_MEMBERS.filter(m => m.weddingId === weddingId);
+      return INITIAL_MEMBERS;
     }
   }
 
+  public getMembers(weddingId: string): WeddingMember[] {
+    return this.getAllMembers().filter(m => m.weddingId === weddingId);
+  }
+
   public addMember(member: Omit<WeddingMember, 'id'>): WeddingMember {
-    const data = localStorage.getItem(STORAGE_KEYS.MEMBERS);
-    const all: WeddingMember[] = data ? JSON.parse(data) : INITIAL_MEMBERS;
+    const all = this.getAllMembers();
     const newMember: WeddingMember = {
       ...member,
       id: `mem_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
     };
     all.push(newMember);
     localStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(all));
+    this.syncToServer();
     this.notifyListeners();
     return newMember;
   }
 
   public updateMemberRole(memberId: string, role: UserRole): boolean {
-    const data = localStorage.getItem(STORAGE_KEYS.MEMBERS);
-    const all: WeddingMember[] = data ? JSON.parse(data) : INITIAL_MEMBERS;
+    const all = this.getAllMembers();
     const idx = all.findIndex(m => m.id === memberId);
     if (idx === -1) return false;
     all[idx].role = role;
     localStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(all));
+    this.syncToServer();
     this.notifyListeners();
     return true;
   }
 
   public removeMember(memberId: string): boolean {
-    const data = localStorage.getItem(STORAGE_KEYS.MEMBERS);
-    let all: WeddingMember[] = data ? JSON.parse(data) : INITIAL_MEMBERS;
-    all = all.filter(m => m.id !== memberId);
+    const all = this.getAllMembers().filter(m => m.id !== memberId);
     localStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(all));
+    this.syncToServer();
     this.notifyListeners();
     return true;
   }
 
   // --- Events ---
-  public getEvents(weddingId: string): WeddingEvent[] {
+  private getAllEvents(): WeddingEvent[] {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.EVENTS);
-      const all: WeddingEvent[] = data ? JSON.parse(data) : INITIAL_EVENTS;
-      return all
-        .filter(e => e.weddingId === weddingId)
-        .sort((a, b) => a.sortOrder - b.sortOrder);
+      return data ? JSON.parse(data) : INITIAL_EVENTS;
     } catch {
-      return INITIAL_EVENTS.filter(e => e.weddingId === weddingId);
+      return INITIAL_EVENTS;
     }
   }
 
+  public getEvents(weddingId: string): WeddingEvent[] {
+    return this.getAllEvents()
+      .filter(e => e.weddingId === weddingId)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+  }
+
   public getEventById(eventId: string): WeddingEvent | undefined {
-    const data = localStorage.getItem(STORAGE_KEYS.EVENTS);
-    const all: WeddingEvent[] = data ? JSON.parse(data) : INITIAL_EVENTS;
-    return all.find(e => e.id === eventId);
+    return this.getAllEvents().find(e => e.id === eventId);
   }
 
   public createEvent(eventData: Omit<WeddingEvent, 'id'>): WeddingEvent {
-    const data = localStorage.getItem(STORAGE_KEYS.EVENTS);
-    const all: WeddingEvent[] = data ? JSON.parse(data) : INITIAL_EVENTS;
+    const all = this.getAllEvents();
     const newEvent: WeddingEvent = {
       ...eventData,
       id: `evt_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
     };
     all.push(newEvent);
     localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(all));
-    this.logActivity(eventData.weddingId, this.getCurrentUser().fullName, 'Added Event', `Created new event: ${newEvent.name}`);
+    const userName = this.getCurrentUser()?.fullName || 'Couple';
+    this.logActivity(eventData.weddingId, userName, 'Added Event', `Created new event: ${newEvent.name}`);
+    this.syncToServer();
     this.notifyListeners();
     return newEvent;
   }
 
   public updateEvent(eventId: string, updates: Partial<WeddingEvent>): WeddingEvent | null {
-    const data = localStorage.getItem(STORAGE_KEYS.EVENTS);
-    const all: WeddingEvent[] = data ? JSON.parse(data) : INITIAL_EVENTS;
+    const all = this.getAllEvents();
     const idx = all.findIndex(e => e.id === eventId);
     if (idx === -1) return null;
     all[idx] = { ...all[idx], ...updates };
     localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(all));
+    this.syncToServer();
     this.notifyListeners();
     return all[idx];
   }
 
   public deleteEvent(eventId: string): boolean {
-    const data = localStorage.getItem(STORAGE_KEYS.EVENTS);
-    let all: WeddingEvent[] = data ? JSON.parse(data) : INITIAL_EVENTS;
-    const target = all.find(e => e.id === eventId);
-    all = all.filter(e => e.id !== eventId);
-    localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(all));
+    const existing = this.getAllEvents();
+    const target = existing.find(e => e.id === eventId);
+    const remaining = existing.filter(e => e.id !== eventId);
+    localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(remaining));
     if (target) {
-      this.logActivity(target.weddingId, this.getCurrentUser().fullName, 'Deleted Event', `Removed event: ${target.name}`);
+      const userName = this.getCurrentUser()?.fullName || 'Admin';
+      this.logActivity(target.weddingId, userName, 'Deleted Event', `Removed event: ${target.name}`);
     }
+    this.syncToServer();
     this.notifyListeners();
     return true;
   }
 
   // --- Event Sections ---
-  public getSections(eventId: string): EventSection[] {
+  private getAllSections(): EventSection[] {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.SECTIONS);
-      const all: EventSection[] = data ? JSON.parse(data) : INITIAL_EVENT_SECTIONS;
-      return all.filter(s => s.eventId === eventId).sort((a, b) => a.sortOrder - b.sortOrder);
+      return data ? JSON.parse(data) : INITIAL_EVENT_SECTIONS;
     } catch {
-      return INITIAL_EVENT_SECTIONS.filter(s => s.eventId === eventId);
+      return INITIAL_EVENT_SECTIONS;
     }
   }
 
+  public getSections(eventId: string): EventSection[] {
+    return this.getAllSections()
+      .filter(s => s.eventId === eventId)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+  }
+
   public addSection(section: Omit<EventSection, 'id'>): EventSection {
-    const data = localStorage.getItem(STORAGE_KEYS.SECTIONS);
-    const all: EventSection[] = data ? JSON.parse(data) : INITIAL_EVENT_SECTIONS;
+    const all = this.getAllSections();
     const newSection: EventSection = {
       ...section,
       id: `sec_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
     };
     all.push(newSection);
     localStorage.setItem(STORAGE_KEYS.SECTIONS, JSON.stringify(all));
+    this.syncToServer();
     this.notifyListeners();
     return newSection;
   }
 
   public updateSection(sectionId: string, updates: Partial<EventSection>): EventSection | null {
-    const data = localStorage.getItem(STORAGE_KEYS.SECTIONS);
-    const all: EventSection[] = data ? JSON.parse(data) : INITIAL_EVENT_SECTIONS;
+    const all = this.getAllSections();
     const idx = all.findIndex(s => s.id === sectionId);
     if (idx === -1) return null;
     all[idx] = { ...all[idx], ...updates };
     localStorage.setItem(STORAGE_KEYS.SECTIONS, JSON.stringify(all));
+    this.syncToServer();
     this.notifyListeners();
     return all[idx];
   }
 
   public deleteSection(sectionId: string): boolean {
-    const data = localStorage.getItem(STORAGE_KEYS.SECTIONS);
-    let all: EventSection[] = data ? JSON.parse(data) : INITIAL_EVENT_SECTIONS;
-    all = all.filter(s => s.id !== sectionId);
-    localStorage.setItem(STORAGE_KEYS.SECTIONS, JSON.stringify(all));
+    const remaining = this.getAllSections().filter(s => s.id !== sectionId);
+    localStorage.setItem(STORAGE_KEYS.SECTIONS, JSON.stringify(remaining));
+    this.syncToServer();
     this.notifyListeners();
     return true;
   }
 
   // --- Announcements ---
-  public getAnnouncements(weddingId: string): Announcement[] {
+  private getAllAnnouncements(): Announcement[] {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.ANNOUNCEMENTS);
-      const all: Announcement[] = data ? JSON.parse(data) : INITIAL_ANNOUNCEMENTS;
-      return all
-        .filter(a => a.weddingId === weddingId)
-        .sort((a, b) => {
-          if (a.priority === 'pinned' && b.priority !== 'pinned') return -1;
-          if (b.priority === 'pinned' && a.priority !== 'pinned') return 1;
-          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-        });
+      return data ? JSON.parse(data) : INITIAL_ANNOUNCEMENTS;
     } catch {
-      return INITIAL_ANNOUNCEMENTS.filter(a => a.weddingId === weddingId);
+      return INITIAL_ANNOUNCEMENTS;
     }
   }
 
+  public getAnnouncements(weddingId: string): Announcement[] {
+    return this.getAllAnnouncements()
+      .filter(a => a.weddingId === weddingId)
+      .sort((a, b) => {
+        if (a.priority === 'pinned' && b.priority !== 'pinned') return -1;
+        if (b.priority === 'pinned' && a.priority !== 'pinned') return 1;
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
+  }
+
   public createAnnouncement(annData: Omit<Announcement, 'id' | 'createdAt'>): Announcement {
-    const data = localStorage.getItem(STORAGE_KEYS.ANNOUNCEMENTS);
-    const all: Announcement[] = data ? JSON.parse(data) : INITIAL_ANNOUNCEMENTS;
+    const all = this.getAllAnnouncements();
     const newAnn: Announcement = {
       ...annData,
-      id: `ann_${Date.now()}`,
+      id: `ann_${Date.now()}_${Math.random().toString(36).substring(2, 5)}`,
       createdAt: new Date().toISOString(),
     };
     all.unshift(newAnn);
     localStorage.setItem(STORAGE_KEYS.ANNOUNCEMENTS, JSON.stringify(all));
     this.logActivity(annData.weddingId, annData.authorName, 'Published Announcement', annData.title);
+    this.syncToServer();
     this.notifyListeners();
     return newAnn;
   }
 
+  public updateAnnouncement(annId: string, updates: Partial<Announcement>): Announcement | null {
+    const all = this.getAllAnnouncements();
+    const idx = all.findIndex(a => a.id === annId);
+    if (idx === -1) return null;
+    all[idx] = { ...all[idx], ...updates };
+    localStorage.setItem(STORAGE_KEYS.ANNOUNCEMENTS, JSON.stringify(all));
+    this.syncToServer();
+    this.notifyListeners();
+    return all[idx];
+  }
+
   public toggleAnnouncementPin(annId: string): boolean {
-    const data = localStorage.getItem(STORAGE_KEYS.ANNOUNCEMENTS);
-    const all: Announcement[] = data ? JSON.parse(data) : INITIAL_ANNOUNCEMENTS;
+    const all = this.getAllAnnouncements();
     const idx = all.findIndex(a => a.id === annId);
     if (idx === -1) return false;
     all[idx].priority = all[idx].priority === 'pinned' ? 'normal' : 'pinned';
     localStorage.setItem(STORAGE_KEYS.ANNOUNCEMENTS, JSON.stringify(all));
+    this.syncToServer();
     this.notifyListeners();
     return true;
   }
 
   public deleteAnnouncement(annId: string): boolean {
-    const data = localStorage.getItem(STORAGE_KEYS.ANNOUNCEMENTS);
-    let all: Announcement[] = data ? JSON.parse(data) : INITIAL_ANNOUNCEMENTS;
-    all = all.filter(a => a.id !== annId);
-    localStorage.setItem(STORAGE_KEYS.ANNOUNCEMENTS, JSON.stringify(all));
+    const all = this.getAllAnnouncements();
+    const target = all.find(a => a.id === annId);
+    const remaining = all.filter(a => a.id !== annId);
+    localStorage.setItem(STORAGE_KEYS.ANNOUNCEMENTS, JSON.stringify(remaining));
+    if (target) {
+      const userName = this.getCurrentUser()?.fullName || 'Admin';
+      this.logActivity(target.weddingId, userName, 'Deleted Announcement', `Removed: ${target.title}`);
+    }
+    if (typeof window !== 'undefined') {
+      fetch(`/api/announcements/${encodeURIComponent(annId)}`, { method: 'DELETE' }).catch(() => {});
+    }
+    this.syncToServer();
     this.notifyListeners();
     return true;
   }
 
   // --- Guest Parties ---
-  public getGuestParties(weddingId: string): GuestParty[] {
+  public getAllGuestParties(): GuestParty[] {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.GUEST_PARTIES);
-      const all: GuestParty[] = data ? JSON.parse(data) : INITIAL_GUEST_PARTIES;
-      return all.filter(g => g.weddingId === weddingId);
+      return data ? JSON.parse(data) : INITIAL_GUEST_PARTIES;
     } catch {
-      return INITIAL_GUEST_PARTIES.filter(g => g.weddingId === weddingId);
+      return INITIAL_GUEST_PARTIES;
     }
   }
 
+  public getGuestParties(weddingId: string): GuestParty[] {
+    return this.getAllGuestParties().filter(g => g.weddingId === weddingId);
+  }
+
   public getGuestPartyByToken(token: string): GuestParty | undefined {
-    const data = localStorage.getItem(STORAGE_KEYS.GUEST_PARTIES);
-    const all: GuestParty[] = data ? JSON.parse(data) : INITIAL_GUEST_PARTIES;
-    return all.find(g => g.invitationToken === token);
+    return this.getAllGuestParties().find(g => g.invitationToken === token);
   }
 
   public getGuestPartyByPhone(phone: string, weddingId?: string): GuestParty | undefined {
-    const data = localStorage.getItem(STORAGE_KEYS.GUEST_PARTIES);
-    const all: GuestParty[] = data ? JSON.parse(data) : INITIAL_GUEST_PARTIES;
+    const all = this.getAllGuestParties();
     const clean = phone.replace(/\D/g, '');
+    if (!clean) return undefined;
     return all.find(g => {
       const gClean = g.phone.replace(/\D/g, '');
-      const match = gClean.endsWith(clean) || clean.endsWith(gClean);
+      const match = gClean.endsWith(clean.slice(-8)) || clean.endsWith(gClean.slice(-8));
       return weddingId ? match && g.weddingId === weddingId : match;
     });
   }
 
   public addGuestParty(guestData: Omit<GuestParty, 'id' | 'invitationToken' | 'createdAt'>): GuestParty {
-    const data = localStorage.getItem(STORAGE_KEYS.GUEST_PARTIES);
-    const all: GuestParty[] = data ? JSON.parse(data) : INITIAL_GUEST_PARTIES;
+    const all = this.getAllGuestParties();
     const randomSlug = Math.floor(1000 + Math.random() * 9000);
-    const cleanName = guestData.primaryName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8);
+    const cleanName = guestData.primaryName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || 'guest';
     const token = `vows_${cleanName}_${randomSlug}`;
 
     const newGuest: GuestParty = {
       ...guestData,
-      id: `gst_${Date.now()}`,
+      id: `gst_${Date.now()}_${Math.random().toString(36).substring(2, 5)}`,
       invitationToken: token,
       createdAt: new Date().toISOString(),
     };
     all.push(newGuest);
     localStorage.setItem(STORAGE_KEYS.GUEST_PARTIES, JSON.stringify(all));
-    this.logActivity(guestData.weddingId, this.getCurrentUser().fullName, 'Added Guest', `Added household: ${newGuest.primaryName}`);
+    const userName = this.getCurrentUser()?.fullName || 'Admin';
+    this.logActivity(guestData.weddingId, userName, 'Generated Guest Link', `Created invite link for ${newGuest.primaryName}`);
+    this.syncToServer();
     this.notifyListeners();
     return newGuest;
   }
 
   public updateGuestParty(guestId: string, updates: Partial<GuestParty>): GuestParty | null {
-    const data = localStorage.getItem(STORAGE_KEYS.GUEST_PARTIES);
-    const all: GuestParty[] = data ? JSON.parse(data) : INITIAL_GUEST_PARTIES;
+    const all = this.getAllGuestParties();
     const idx = all.findIndex(g => g.id === guestId);
     if (idx === -1) return null;
     all[idx] = { ...all[idx], ...updates };
     localStorage.setItem(STORAGE_KEYS.GUEST_PARTIES, JSON.stringify(all));
+    this.syncToServer();
     this.notifyListeners();
     return all[idx];
   }
 
   public removeGuestParty(guestId: string): boolean {
-    const data = localStorage.getItem(STORAGE_KEYS.GUEST_PARTIES);
-    let all: GuestParty[] = data ? JSON.parse(data) : INITIAL_GUEST_PARTIES;
-    all = all.filter(g => g.id !== guestId);
-    localStorage.setItem(STORAGE_KEYS.GUEST_PARTIES, JSON.stringify(all));
+    const remaining = this.getAllGuestParties().filter(g => g.id !== guestId);
+    localStorage.setItem(STORAGE_KEYS.GUEST_PARTIES, JSON.stringify(remaining));
+    this.syncToServer();
     this.notifyListeners();
     return true;
   }
@@ -477,8 +648,7 @@ class WeddingStorageService {
   }
 
   public getRSVPForGuestAndEvent(guestPartyId: string, eventId: string): EventRSVP | undefined {
-    const rsvps = this.getRSVPs();
-    return rsvps.find(r => r.guestPartyId === guestPartyId && r.eventId === eventId);
+    return this.getRSVPs().find(r => r.guestPartyId === guestPartyId && r.eventId === eventId);
   }
 
   public submitRSVP(rsvpData: {
@@ -487,8 +657,7 @@ class WeddingStorageService {
     status: 'attending' | 'not_attending' | 'maybe';
     attendees: { name: string; foodPreference: 'veg' | 'non_veg' | 'special'; dietaryNotes?: string }[];
   }): EventRSVP {
-    const data = localStorage.getItem(STORAGE_KEYS.RSVPS);
-    const all: EventRSVP[] = data ? JSON.parse(data) : INITIAL_RSVPS;
+    const all = this.getRSVPs();
     const idx = all.findIndex(r => r.guestPartyId === rsvpData.guestPartyId && r.eventId === rsvpData.eventId);
 
     const updatedRSVP: EventRSVP = {
@@ -497,12 +666,15 @@ class WeddingStorageService {
       eventId: rsvpData.eventId,
       status: rsvpData.status,
       attendeeCount: rsvpData.status === 'attending' ? rsvpData.attendees.length : 0,
-      attendees: rsvpData.status === 'attending' ? rsvpData.attendees.map((a, i) => ({
-        id: `att_${Date.now()}_${i}`,
-        name: a.name,
-        foodPreference: a.foodPreference,
-        dietaryNotes: a.dietaryNotes || '',
-      })) : [],
+      attendees:
+        rsvpData.status === 'attending'
+          ? rsvpData.attendees.map((a, i) => ({
+              id: `att_${Date.now()}_${i}`,
+              name: a.name,
+              foodPreference: a.foodPreference,
+              dietaryNotes: a.dietaryNotes || '',
+            }))
+          : [],
       updatedAt: new Date().toISOString(),
     };
 
@@ -513,21 +685,20 @@ class WeddingStorageService {
     }
     localStorage.setItem(STORAGE_KEYS.RSVPS, JSON.stringify(all));
 
-    // Update guest party status
     this.updateGuestParty(rsvpData.guestPartyId, { inviteStatus: 'rsvp_completed' });
 
-    // Log activity
-    const guest = this.getGuestParties(this.getActiveWeddingId()).find(g => g.id === rsvpData.guestPartyId);
+    const guest = this.getAllGuestParties().find(g => g.id === rsvpData.guestPartyId);
     const event = this.getEventById(rsvpData.eventId);
     if (guest && event) {
       this.logActivity(
         guest.weddingId,
         guest.primaryName,
         'Submitted RSVP',
-        `${rsvpData.status === 'attending' ? `Confirmed ${rsvpData.attendees.length} guests` : 'Declined invitation'} for ${event.name}`
+        `${rsvpData.status === 'attending' ? `Confirmed ${rsvpData.attendees.length} guests` : rsvpData.status === 'maybe' ? 'Marked Maybe' : 'Declined invitation'} for ${event.name}`
       );
     }
 
+    this.syncToServer();
     this.notifyListeners();
     return updatedRSVP;
   }
@@ -538,7 +709,6 @@ class WeddingStorageService {
     const events = this.getEvents(weddingId);
     const rsvps = this.getRSVPs(weddingId);
 
-    // Total invited guests across all invited events / capacities
     let totalMaxAllowedCapacity = 0;
     guests.forEach(g => {
       totalMaxAllowedCapacity += g.maxAttendees;
@@ -550,7 +720,6 @@ class WeddingStorageService {
     let totalNonVegCount = 0;
     let totalSpecialDietaryCount = 0;
 
-    // Distinct attendee counts for the primary Wedding event or across all RSVPs
     rsvps.forEach(rsvp => {
       if (rsvp.status === 'attending') {
         totalConfirmedAttendees += rsvp.attendees.length;
@@ -564,12 +733,10 @@ class WeddingStorageService {
       }
     });
 
-    // Breakdown per event
     const eventBreakdowns = events.map(evt => {
-      // Find all guest parties invited to this event
       const invitedParties = guests.filter(g => g.invitedEventIds.includes(evt.id));
       let invitedCapacity = 0;
-      invitedParties.forEach(p => invitedCapacity += p.maxAttendees);
+      invitedParties.forEach(p => (invitedCapacity += p.maxAttendees));
 
       const eventRSVPs = rsvps.filter(r => r.eventId === evt.id);
       let confirmedAttendees = 0;
@@ -625,14 +792,17 @@ class WeddingStorageService {
   }
 
   // --- Admin Invitations ---
-  public getAdminInvitations(weddingId: string): AdminInvitation[] {
+  private getAllAdminInvitations(): AdminInvitation[] {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.ADMIN_INVITATIONS);
-      const all: AdminInvitation[] = data ? JSON.parse(data) : INITIAL_ADMIN_INVITATIONS;
-      return all.filter(a => a.weddingId === weddingId);
+      return data ? JSON.parse(data) : INITIAL_ADMIN_INVITATIONS;
     } catch {
-      return INITIAL_ADMIN_INVITATIONS.filter(a => a.weddingId === weddingId);
+      return INITIAL_ADMIN_INVITATIONS;
     }
+  }
+
+  public getAdminInvitations(weddingId: string): AdminInvitation[] {
+    return this.getAllAdminInvitations().filter(a => a.weddingId === weddingId);
   }
 
   public createAdminInvitation(data: {
@@ -642,8 +812,7 @@ class WeddingStorageService {
     role: UserRole;
     side: FamilySide;
   }): AdminInvitation {
-    const raw = localStorage.getItem(STORAGE_KEYS.ADMIN_INVITATIONS);
-    const all: AdminInvitation[] = raw ? JSON.parse(raw) : INITIAL_ADMIN_INVITATIONS;
+    const all = this.getAllAdminInvitations();
     const token = `vows_adm_${Math.random().toString(36).substring(2, 9)}`;
 
     const newInvite: AdminInvitation = {
@@ -660,35 +829,40 @@ class WeddingStorageService {
     };
     all.push(newInvite);
     localStorage.setItem(STORAGE_KEYS.ADMIN_INVITATIONS, JSON.stringify(all));
+    this.syncToServer();
     this.notifyListeners();
     return newInvite;
   }
 
   public revokeAdminInvitation(inviteId: string): boolean {
-    const raw = localStorage.getItem(STORAGE_KEYS.ADMIN_INVITATIONS);
-    const all: AdminInvitation[] = raw ? JSON.parse(raw) : INITIAL_ADMIN_INVITATIONS;
+    const all = this.getAllAdminInvitations();
     const idx = all.findIndex(i => i.id === inviteId);
     if (idx === -1) return false;
     all[idx].status = 'revoked';
     localStorage.setItem(STORAGE_KEYS.ADMIN_INVITATIONS, JSON.stringify(all));
+    this.syncToServer();
     this.notifyListeners();
     return true;
   }
 
   // --- Activity Logs ---
-  public getActivityLogs(weddingId: string): ActivityLog[] {
+  private getAllActivityLogs(): ActivityLog[] {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.LOGS);
-      const all: ActivityLog[] = data ? JSON.parse(data) : INITIAL_ACTIVITY_LOGS;
-      return all.filter(l => l.weddingId === weddingId).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      return data ? JSON.parse(data) : INITIAL_ACTIVITY_LOGS;
     } catch {
-      return INITIAL_ACTIVITY_LOGS.filter(l => l.weddingId === weddingId);
+      return INITIAL_ACTIVITY_LOGS;
     }
   }
 
+  public getActivityLogs(weddingId: string): ActivityLog[] {
+    return this.getAllActivityLogs()
+      .filter(l => l.weddingId === weddingId)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }
+
   public logActivity(weddingId: string, userName: string, action: string, description: string) {
-    const data = localStorage.getItem(STORAGE_KEYS.LOGS);
-    const all: ActivityLog[] = data ? JSON.parse(data) : INITIAL_ACTIVITY_LOGS;
+    const all = this.getAllActivityLogs();
     all.unshift({
       id: `act_${Date.now()}`,
       weddingId,
@@ -719,7 +893,6 @@ class WeddingStorageService {
 
   // Export CSV
   public generateRSVPExportCSV(weddingId: string): string {
-    const wedding = this.getWeddingById(weddingId);
     const guests = this.getGuestParties(weddingId);
     const events = this.getEvents(weddingId);
     const rsvps = this.getRSVPs(weddingId);
