@@ -7,9 +7,6 @@ import {
   Trash2,
   ArrowUp,
   ArrowDown,
-  Link2,
-  Check,
-  ExternalLink
 } from 'lucide-react';
 import { Wedding, WeddingEvent, EventType } from '../../../types/wedding';
 import { weddingStorage } from '../../../services/storage';
@@ -17,10 +14,9 @@ import { weddingStorage } from '../../../services/storage';
 interface EventsTabProps {
   wedding: Wedding;
   onSelectEvent: (eventId: string) => void;
-  onOpenEventLink?: (eventId: string) => void;
 }
 
-export function EventsTab({ wedding, onSelectEvent, onOpenEventLink }: EventsTabProps) {
+export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
   const events = weddingStorage.getEvents(wedding.id);
   const stats = weddingStorage.getWeddingStats(wedding.id);
 
@@ -37,7 +33,6 @@ export function EventsTab({ wedding, onSelectEvent, onOpenEventLink }: EventsTab
   const [mapUrl, setMapUrl] = useState('');
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -95,14 +90,6 @@ export function EventsTab({ wedding, onSelectEvent, onOpenEventLink }: EventsTab
     }
   };
 
-  const handleCopyEventLink = (e: React.MouseEvent, eventId: string) => {
-    e.stopPropagation();
-    const url = `${window.location.origin}/?event=${encodeURIComponent(eventId)}`;
-    navigator.clipboard.writeText(url);
-    setCopiedId(eventId);
-    setTimeout(() => setCopiedId(null), 2000);
-  };
-
   const handleMoveOrder = async (e: React.MouseEvent, index: number, direction: 'up' | 'down') => {
     e.stopPropagation();
     if (direction === 'up' && index === 0) return;
@@ -129,7 +116,7 @@ export function EventsTab({ wedding, onSelectEvent, onOpenEventLink }: EventsTab
         <div>
           <h3 className="font-serif text-2xl text-[#282622] font-semibold">Wedding Celebrations</h3>
           <p className="text-xs text-[#81796D]">
-            Manage functions (Haldi, Mehendi, Sangeet, Wedding, Reception). Copy shareable links or click any function to edit schedules.
+            Manage functions (Haldi, Mehendi, Sangeet, Wedding, Reception) and click any function to edit schedules.
           </p>
         </div>
 
@@ -345,36 +332,6 @@ export function EventsTab({ wedding, onSelectEvent, onOpenEventLink }: EventsTab
                     <span className="font-serif text-sm font-semibold text-[#83977B] tabular-nums">
                       {breakdown ? `${breakdown.confirmedAttendees} Attendees` : '0 Attendees'}
                     </span>
-                  </div>
-
-                  {/* Direct Event Share Link Actions */}
-                  <div className="flex items-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={e => handleCopyEventLink(e, evt.id)}
-                      className="flex-1 py-1.5 px-2.5 bg-[#FAF8F3] hover:bg-white border border-[#E8E1D5] hover:border-[#B69A69] rounded-lg text-[11px] font-medium text-[#282622] flex items-center justify-center gap-1 transition-colors"
-                    >
-                      {copiedId === evt.id ? (
-                        <Check className="w-3 h-3 text-[#83977B]" />
-                      ) : (
-                        <Link2 className="w-3 h-3 text-[#B69A69]" />
-                      )}
-                      <span>{copiedId === evt.id ? 'Copied Link!' : 'Copy Event Link'}</span>
-                    </button>
-                    {onOpenEventLink && (
-                      <button
-                        type="button"
-                        onClick={e => {
-                          e.stopPropagation();
-                          onOpenEventLink(evt.id);
-                        }}
-                        className="py-1.5 px-2.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-lg text-[11px] font-medium flex items-center gap-1 transition-colors"
-                        title="Open working event link"
-                      >
-                        <ExternalLink className="w-3 h-3 text-[#B69A69]" />
-                        <span>Open</span>
-                      </button>
-                    )}
                   </div>
                 </div>
 

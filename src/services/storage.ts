@@ -12,7 +12,8 @@ import {
   Announcement,
   GuestParty,
   EventRSVP,
-  AdminInvitation,
+  GeneralInvitation,
+  PublicInvitationPreview,
   ActivityLog,
   UserProfile,
   UserRole,
@@ -35,26 +36,10 @@ export interface ServerHealthStatus {
   error?: string;
 }
 
-export interface GuestInviteBundle {
-  guestParty: GuestParty;
-  wedding: Wedding;
-  events: WeddingEvent[];
-  sections: EventSection[];
-  announcements: Announcement[];
-  rsvps: EventRSVP[];
-  phoneLast4?: string;
-}
-
-export interface PublicEventBundle {
-  event: WeddingEvent;
-  wedding: Wedding;
-  sections: EventSection[];
-  announcements: Announcement[];
-}
-
 class WeddingStorageService {
   private currentUser: UserProfile | null = null;
   private activeWeddingId = '';
+  private userRolesByWedding: Record<string, UserRole> = {};
   private weddings: Wedding[] = [];
   private members: WeddingMember[] = [];
   private events: WeddingEvent[] = [];
@@ -62,7 +47,8 @@ class WeddingStorageService {
   private announcements: Announcement[] = [];
   private guestParties: GuestParty[] = [];
   private rsvps: EventRSVP[] = [];
-  private adminInvitations: AdminInvitation[] = [];
+  private generalGuestInvitations: GeneralInvitation[] = [];
+  private generalAdminInvitations: GeneralInvitation[] = [];
   private activityLogs: ActivityLog[] = [];
 
   private initialized = false;
@@ -78,6 +64,7 @@ class WeddingStorageService {
   }
 
   private clearWorkspaceData() {
+    this.userRolesByWedding = {};
     this.weddings = [];
     this.members = [];
     this.events = [];
@@ -85,7 +72,8 @@ class WeddingStorageService {
     this.announcements = [];
     this.guestParties = [];
     this.rsvps = [];
-    this.adminInvitations = [];
+    this.generalGuestInvitations = [];
+    this.generalAdminInvitations = [];
     this.activityLogs = [];
     this.activeWeddingId = '';
   }
@@ -105,7 +93,10 @@ class WeddingStorageService {
     const res = await fetch(url, { ...options, headers });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data?.error || `Request failed (${res.status})`);
+      const err: any = new Error(data?.error || `Request failed (${res.status})`);
+      err.status = res.status;
+      err.needsProfileCompletion = Boolean(data?.needsProfileCompletion);
+      throw err;
     }
     return data as T;
   }
@@ -118,7 +109,9 @@ class WeddingStorageService {
     const res = await fetch(url, { ...options, headers });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data?.error || `Request failed (${res.status})`);
+      const err: any = new Error(data?.error || `Request failed (${res.status})`);
+      err.status = res.status;
+      throw err;
     }
     return data as T;
   }
@@ -128,6 +121,9 @@ class WeddingStorageService {
 
     const channel = supabase
       .channel('vows_db_changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'weddings' }, () => {
+        if (this.currentUser) this.refreshState();
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'event_rsvps' }, () => {
         if (this.currentUser) this.refreshState();
       })
@@ -141,6 +137,9 @@ class WeddingStorageService {
         if (this.currentUser) this.refreshState();
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'guest_parties' }, () => {
+        if (this.currentUser) this.refreshState();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'wedding_members' }, () => {
         if (this.currentUser) this.refreshState();
       })
       .subscribe();
@@ -224,6 +223,7 @@ class WeddingStorageService {
     try {
       const remote = await this.authedFetch<any>('/api/state');
       if (remote.profile) this.currentUser = remote.profile;
+      this.userRolesByWedding = remote.userRolesByWedding || {};
       this.weddings = Array.isArray(remote.weddings) ? remote.weddings : [];
       this.members = Array.isArray(remote.members) ? remote.members : [];
       this.events = Array.isArray(remote.events) ? remote.events : [];
@@ -231,7 +231,12 @@ class WeddingStorageService {
       this.announcements = Array.isArray(remote.announcements) ? remote.announcements : [];
       this.guestParties = Array.isArray(remote.guestParties) ? remote.guestParties : [];
       this.rsvps = Array.isArray(remote.rsvps) ? remote.rsvps : [];
-      this.adminInvitations = Array.isArray(remote.adminInvitations) ? remote.adminInvitations : [];
+      this.generalGuestInvitations = Array.isArray(remote.generalGuestInvitations)
+        ? remote.generalGuestInvitations
+        : [];
+      this.generalAdminInvitations = Array.isArray(remote.generalAdminInvitations)
+        ? remote.generalAdminInvitations
+        : [];
       this.activityLogs = Array.isArray(remote.activityLogs) ? remote.activityLogs : [];
 
       if (!this.activeWeddingId || !this.weddings.some(w => w.id === this.activeWeddingId)) {
@@ -281,25 +286,42 @@ class WeddingStorageService {
     this.notifyListeners();
   }
 
+  // --- Role Helper ---
+  public getUserRoleForWedding(weddingId: string, user?: UserProfile | null): UserRole | null {
+    const targetUser = user ?? this.currentUser;
+    if (!targetUser) return null;
+
+    const wedding = this.weddings.find(w => w.id === weddingId);
+    if (wedding && wedding.createdBy === targetUser.id) return 'owner';
+
+    const mapped = this.userRolesByWedding[weddingId];
+    if (mapped) return mapped;
+
+    const member = this.members.find(
+      m => m.weddingId === weddingId && m.userId === targetUser.id && m.status === 'active'
+    );
+    return member ? member.role : null;
+  }
+
   // --- Weddings ---
   public getWeddings(): Wedding[] {
     return this.weddings;
   }
 
   public getWeddingsForUser(user: UserProfile): Wedding[] {
-    const cleanPhone = (user.phone || '').replace(/\D/g, '').slice(-8);
     const userWeddingIds = new Set(
       this.members
         .filter(
           m =>
             m.userId === user.id ||
-            (user.email && m.email && m.email.toLowerCase() === user.email.toLowerCase()) ||
-            (cleanPhone.length >= 8 && m.phone.replace(/\D/g, '').endsWith(cleanPhone))
+            (user.email && m.email && m.email.toLowerCase() === user.email.toLowerCase())
         )
         .map(m => m.weddingId)
     );
 
-    return this.weddings.filter(w => w.createdBy === user.id || userWeddingIds.has(w.id));
+    return this.weddings.filter(
+      w => w.createdBy === user.id || userWeddingIds.has(w.id) || Boolean(this.userRolesByWedding[w.id])
+    );
   }
 
   public getWeddingById(id: string): Wedding | undefined {
@@ -326,6 +348,7 @@ class WeddingStorageService {
     });
 
     this.weddings = [res.wedding, ...this.weddings];
+    this.userRolesByWedding[res.wedding.id] = 'owner';
     if (res.member) this.members = [...this.members, res.member];
     if (Array.isArray(res.events)) this.events = [...this.events, ...res.events];
     this.activeWeddingId = res.wedding.id;
@@ -343,6 +366,38 @@ class WeddingStorageService {
     else this.weddings.push(res.wedding);
     this.notifyListeners();
     return res.wedding;
+  }
+
+  public async deleteWedding(weddingId: string): Promise<void> {
+    await this.authedFetch<{ ok: boolean }>(`/api/weddings/${encodeURIComponent(weddingId)}`, {
+      method: 'DELETE',
+    });
+
+    // Clear deleted wedding and all associated child caches immediately
+    const removedEventIds = new Set(this.events.filter(e => e.weddingId === weddingId).map(e => e.id));
+    const removedGuestIds = new Set(
+      this.guestParties.filter(g => g.weddingId === weddingId).map(g => g.id)
+    );
+
+    delete this.userRolesByWedding[weddingId];
+    this.weddings = this.weddings.filter(w => w.id !== weddingId);
+    this.members = this.members.filter(m => m.weddingId !== weddingId);
+    this.events = this.events.filter(e => e.weddingId !== weddingId);
+    this.sections = this.sections.filter(s => !removedEventIds.has(s.eventId));
+    this.announcements = this.announcements.filter(a => a.weddingId !== weddingId);
+    this.guestParties = this.guestParties.filter(g => g.weddingId !== weddingId);
+    this.rsvps = this.rsvps.filter(
+      r => !removedEventIds.has(r.eventId) && !removedGuestIds.has(r.guestPartyId)
+    );
+    this.generalGuestInvitations = this.generalGuestInvitations.filter(i => i.weddingId !== weddingId);
+    this.generalAdminInvitations = this.generalAdminInvitations.filter(i => i.weddingId !== weddingId);
+    this.activityLogs = this.activityLogs.filter(l => l.weddingId !== weddingId);
+    if (this.activeWeddingId === weddingId) {
+      this.activeWeddingId = this.weddings[0]?.id || '';
+    }
+
+    this.notifyListeners();
+    await this.refreshState();
   }
 
   // --- Members / Roles ---
@@ -535,37 +590,20 @@ class WeddingStorageService {
     return true;
   }
 
-  // --- Guest Parties ---
-  public getAllGuestParties(): GuestParty[] {
-    return this.guestParties;
-  }
-
+  // --- Guest Parties (Self-Registered Guests & Household Access) ---
   public getGuestParties(weddingId: string): GuestParty[] {
     return this.guestParties.filter(g => g.weddingId === weddingId);
   }
 
-  public getGuestPartyByToken(token: string): GuestParty | undefined {
-    return this.guestParties.find(g => g.invitationToken === token);
-  }
-
-  public async addGuestParty(
-    guestData: Omit<GuestParty, 'id' | 'invitationToken' | 'createdAt'>
-  ): Promise<GuestParty> {
-    const res = await this.authedFetch<{ guestParty: GuestParty }>(
-      `/api/weddings/${encodeURIComponent(guestData.weddingId)}/guests`,
-      {
-        method: 'POST',
-        body: JSON.stringify(guestData),
-      }
-    );
-    this.guestParties = [...this.guestParties, res.guestParty];
-    this.notifyListeners();
-    return res.guestParty;
+  public getGuestPartyForCurrentUser(weddingId: string): GuestParty | undefined {
+    const userId = this.currentUser?.id;
+    if (!userId) return undefined;
+    return this.guestParties.find(g => g.weddingId === weddingId && g.userId === userId);
   }
 
   public async updateGuestParty(
     guestId: string,
-    updates: Partial<GuestParty> & { regenerateToken?: boolean }
+    updates: Partial<GuestParty>
   ): Promise<GuestParty | null> {
     const res = await this.authedFetch<{ guestParty: GuestParty }>(
       `/api/guests/${encodeURIComponent(guestId)}`,
@@ -590,34 +628,100 @@ class WeddingStorageService {
     return true;
   }
 
-  // --- Public Guest Invite & Event Link Fetchers (No Admin Auth Required) ---
-  public async fetchInviteByToken(token: string): Promise<GuestInviteBundle> {
-    return await this.publicFetch<GuestInviteBundle>(`/api/invite/${encodeURIComponent(token)}`);
+  // --- Two General Invitation Link Systems ONLY ---
+  public getGeneralGuestInvitation(weddingId: string): GeneralInvitation | undefined {
+    return this.generalGuestInvitations.find(i => i.weddingId === weddingId && i.status === 'active');
   }
 
-  public async verifyInviteToken(token: string, phone: string): Promise<GuestInviteBundle> {
-    return await this.publicFetch<GuestInviteBundle>(`/api/invite/${encodeURIComponent(token)}/verify`, {
-      method: 'POST',
-      body: JSON.stringify({ phone }),
-    });
+  public getGeneralAdminInvitation(weddingId: string): GeneralInvitation | undefined {
+    return this.generalAdminInvitations.find(i => i.weddingId === weddingId && i.status === 'active');
   }
 
-  public async fetchEventLink(eventId: string): Promise<PublicEventBundle> {
-    return await this.publicFetch<PublicEventBundle>(`/api/event-link/${encodeURIComponent(eventId)}`);
-  }
-
-  public async registerGuestForEventLink(
-    eventId: string,
-    primaryName: string,
-    phone: string
-  ): Promise<GuestInviteBundle> {
-    return await this.publicFetch<GuestInviteBundle>(
-      `/api/event-link/${encodeURIComponent(eventId)}/register-guest`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ primaryName, phone }),
-      }
+  public async generateGeneralGuestInvitation(weddingId: string): Promise<GeneralInvitation> {
+    const res = await this.authedFetch<{ invitation: GeneralInvitation }>(
+      `/api/weddings/${encodeURIComponent(weddingId)}/invitations/guest`,
+      { method: 'POST' }
     );
+    this.generalGuestInvitations = [
+      res.invitation,
+      ...this.generalGuestInvitations.filter(i => i.weddingId !== weddingId),
+    ];
+    this.notifyListeners();
+    return res.invitation;
+  }
+
+  public async revokeGeneralGuestInvitation(weddingId: string): Promise<void> {
+    await this.authedFetch(`/api/weddings/${encodeURIComponent(weddingId)}/invitations/guest`, {
+      method: 'DELETE',
+    });
+    this.generalGuestInvitations = this.generalGuestInvitations.filter(i => i.weddingId !== weddingId);
+    this.notifyListeners();
+  }
+
+  public async generateGeneralAdminInvitation(weddingId: string): Promise<GeneralInvitation> {
+    const res = await this.authedFetch<{ invitation: GeneralInvitation }>(
+      `/api/weddings/${encodeURIComponent(weddingId)}/invitations/admin`,
+      { method: 'POST' }
+    );
+    this.generalAdminInvitations = [
+      res.invitation,
+      ...this.generalAdminInvitations.filter(i => i.weddingId !== weddingId),
+    ];
+    this.notifyListeners();
+    return res.invitation;
+  }
+
+  public async revokeGeneralAdminInvitation(weddingId: string): Promise<void> {
+    await this.authedFetch(`/api/weddings/${encodeURIComponent(weddingId)}/invitations/admin`, {
+      method: 'DELETE',
+    });
+    this.generalAdminInvitations = this.generalAdminInvitations.filter(i => i.weddingId !== weddingId);
+    this.notifyListeners();
+  }
+
+  public async fetchPublicInvitation(
+    token: string,
+    expectedType?: 'guest' | 'admin'
+  ): Promise<PublicInvitationPreview> {
+    const qs = expectedType ? `?type=${encodeURIComponent(expectedType)}` : '';
+    return await this.publicFetch<PublicInvitationPreview>(
+      `/api/invites/public/${encodeURIComponent(token)}${qs}`
+    );
+  }
+
+  public async joinWeddingViaGuestInvite(
+    token: string,
+    profile?: { fullName?: string; phone?: string }
+  ): Promise<{ weddingId: string; role: UserRole; guestPartyId: string }> {
+    const res = await this.authedFetch<{
+      ok: boolean;
+      weddingId: string;
+      role: UserRole;
+      guestPartyId: string;
+    }>(`/api/invites/guest/${encodeURIComponent(token)}/join`, {
+      method: 'POST',
+      body: JSON.stringify(profile || {}),
+    });
+    await this.refreshState();
+    this.activeWeddingId = res.weddingId;
+    return res;
+  }
+
+  public async joinWeddingViaAdminInvite(
+    token: string,
+    profile?: { fullName?: string; phone?: string }
+  ): Promise<{ weddingId: string; role: UserRole }> {
+    const res = await this.authedFetch<{
+      ok: boolean;
+      weddingId: string;
+      role: UserRole;
+    }>(`/api/invites/admin/${encodeURIComponent(token)}/join`, {
+      method: 'POST',
+      body: JSON.stringify(profile || {}),
+    });
+    await this.refreshState();
+    this.activeWeddingId = res.weddingId;
+    return res;
   }
 
   // --- RSVPs & Real-Time Stats Calculation ---
@@ -632,23 +736,13 @@ class WeddingStorageService {
     eventId: string;
     status: 'attending' | 'not_attending' | 'maybe';
     attendees: { name: string; foodPreference: 'veg' | 'non_veg' | 'special'; dietaryNotes?: string }[];
-    invitationToken?: string;
   }): Promise<EventRSVP> {
-    const token = await getAccessToken();
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (token) headers.Authorization = `Bearer ${token}`;
-
-    const res = await fetch('/api/rsvps', {
+    const data = await this.authedFetch<{ rsvp: EventRSVP }>('/api/rsvps', {
       method: 'POST',
-      headers,
       body: JSON.stringify(rsvpData),
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(data?.error || `Failed to submit RSVP (${res.status})`);
-    }
 
-    const saved = data.rsvp as EventRSVP;
+    const saved = data.rsvp;
     const idx = this.rsvps.findIndex(
       r => r.guestPartyId === saved.guestPartyId && r.eventId === saved.eventId
     );
@@ -753,52 +847,6 @@ class WeddingStorageService {
     };
   }
 
-  // --- Admin Invitations ---
-  public getAdminInvitations(weddingId: string): AdminInvitation[] {
-    return this.adminInvitations.filter(a => a.weddingId === weddingId);
-  }
-
-  public async createAdminInvitation(data: {
-    weddingId: string;
-    inviteeName: string;
-    phone: string;
-    role: UserRole;
-    side: FamilySide;
-  }): Promise<AdminInvitation> {
-    const res = await this.authedFetch<{ adminInvitation: AdminInvitation }>(
-      `/api/weddings/${encodeURIComponent(data.weddingId)}/admin-invites`,
-      {
-        method: 'POST',
-        body: JSON.stringify(data),
-      }
-    );
-    this.adminInvitations = [res.adminInvitation, ...this.adminInvitations];
-    this.notifyListeners();
-    return res.adminInvitation;
-  }
-
-  public async revokeAdminInvitation(inviteId: string): Promise<boolean> {
-    await this.authedFetch(`/api/admin-invites/${encodeURIComponent(inviteId)}/revoke`, {
-      method: 'PATCH',
-    });
-    const idx = this.adminInvitations.findIndex(i => i.id === inviteId);
-    if (idx >= 0) {
-      this.adminInvitations[idx] = { ...this.adminInvitations[idx], status: 'revoked' };
-    }
-    this.notifyListeners();
-    return true;
-  }
-
-  public async acceptAdminInvitation(token: string): Promise<string> {
-    const res = await this.authedFetch<{ ok: boolean; weddingId: string }>(
-      `/api/admin-invites/${encodeURIComponent(token)}/accept`,
-      { method: 'POST' }
-    );
-    await this.refreshState();
-    this.activeWeddingId = res.weddingId;
-    return res.weddingId;
-  }
-
   // --- Activity Logs ---
   public getActivityLogs(weddingId: string): ActivityLog[] {
     return this.activityLogs
@@ -806,7 +854,6 @@ class WeddingStorageService {
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
 
-  // Helper for event image defaults
   public getCoverForEventType(type: EventType): string {
     switch (type) {
       case 'haldi':
@@ -822,7 +869,6 @@ class WeddingStorageService {
     }
   }
 
-  // Export CSV
   public generateRSVPExportCSV(weddingId: string): string {
     const guests = this.getGuestParties(weddingId);
     const events = this.getEvents(weddingId);

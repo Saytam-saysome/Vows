@@ -7,33 +7,33 @@ import {
   CheckCircle2,
   Trash2,
   Edit2,
-  Copy,
-  Check,
-  ExternalLink
 } from 'lucide-react';
 import { Wedding, GuestParty, UserRole, FamilySide } from '../../../types/wedding';
 import { weddingStorage } from '../../../services/storage';
 
 interface PeopleTabProps {
   wedding: Wedding;
-  onOpenGuestPreview?: (token: string) => void;
+  onNavigateInvitations?: () => void;
 }
 
-export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
+export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
   const [activeCategory, setActiveCategory] = useState<'admins' | 'guests'>('guests');
   const [searchQuery, setSearchQuery] = useState('');
   const [rsvpFilter, setRsvpFilter] = useState<'all' | 'completed' | 'pending'>('all');
 
   const [confirmDeleteGuestId, setConfirmDeleteGuestId] = useState<string | null>(null);
   const [confirmDeleteMemberId, setConfirmDeleteMemberId] = useState<string | null>(null);
-  const [copiedGuestId, setCopiedGuestId] = useState<string | null>(null);
 
-  const members = weddingStorage.getMembers(wedding.id);
+  const currentUserRole = weddingStorage.getUserRoleForWedding(wedding.id);
+  const isOwner = currentUserRole === 'owner';
+
+  const allMembers = weddingStorage.getMembers(wedding.id);
+  const staffMembers = allMembers.filter(m => m.role !== 'guest');
   const guests = weddingStorage.getGuestParties(wedding.id);
   const events = weddingStorage.getEvents(wedding.id);
   const rsvps = weddingStorage.getRSVPs(wedding.id);
 
-  // Modals
+  // Add Admin Modal (direct add by owner/admin)
   const [isInvitingAdmin, setIsInvitingAdmin] = useState(false);
   const [adminName, setAdminName] = useState('');
   const [adminPhone, setAdminPhone] = useState('');
@@ -43,7 +43,7 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const [isAddingGuest, setIsAddingGuest] = useState(false);
+  // Edit Joined Guest modal
   const [editingGuest, setEditingGuest] = useState<GuestParty | null>(null);
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
@@ -54,7 +54,6 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
   // RSVP details drawer / modal
   const [inspectingGuest, setInspectingGuest] = useState<GuestParty | null>(null);
 
-  // Invite Admin handler
   const handleInviteAdmin = async () => {
     if (!adminName.trim() || (!adminPhone.trim() && !adminEmail.trim()) || isSubmitting) return;
     setIsSubmitting(true);
@@ -79,9 +78,9 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
     }
   };
 
-  // Change admin role
   const handleChangeRole = async (memberId: string, currentRole: UserRole) => {
-    const nextRole: UserRole = currentRole === 'owner' ? 'admin' : currentRole === 'admin' ? 'event_manager' : 'owner';
+    const nextRole: UserRole =
+      currentRole === 'admin' ? 'event_manager' : currentRole === 'event_manager' ? 'admin' : 'admin';
     setActionError(null);
     try {
       await weddingStorage.updateMemberRole(memberId, nextRole);
@@ -100,42 +99,26 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
     }
   };
 
-  // Add / Edit Guest handler
   const handleSaveGuest = async () => {
-    if (!guestName.trim() || !guestPhone.trim() || isSubmitting) return;
+    if (!editingGuest || !guestName.trim() || !guestPhone.trim() || isSubmitting) return;
     setIsSubmitting(true);
     setActionError(null);
 
     try {
-      if (editingGuest) {
-        await weddingStorage.updateGuestParty(editingGuest.id, {
-          primaryName: guestName.trim(),
-          phone: guestPhone.trim(),
-          maxAttendees,
-          notes: guestNotes.trim(),
-          invitedEventIds: selectedEventIds,
-        });
-        setEditingGuest(null);
-      } else {
-        await weddingStorage.addGuestParty({
-          weddingId: wedding.id,
-          primaryName: guestName.trim(),
-          phone: guestPhone.trim(),
-          maxAttendees,
-          notes: guestNotes.trim(),
-          inviteStatus: 'created',
-          invitedEventIds: selectedEventIds,
-        });
-      }
-
-      setIsAddingGuest(false);
+      await weddingStorage.updateGuestParty(editingGuest.id, {
+        primaryName: guestName.trim(),
+        phone: guestPhone.trim(),
+        maxAttendees,
+        notes: guestNotes.trim(),
+        invitedEventIds: selectedEventIds,
+      });
+      setEditingGuest(null);
       setGuestName('');
       setGuestPhone('');
       setMaxAttendees(2);
       setGuestNotes('');
-      setSelectedEventIds(events.map(e => e.id));
     } catch (err: any) {
-      setActionError(err?.message || 'Failed to save guest household.');
+      setActionError(err?.message || 'Failed to update guest details.');
     } finally {
       setIsSubmitting(false);
     }
@@ -148,7 +131,6 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
     setMaxAttendees(g.maxAttendees);
     setGuestNotes(g.notes || '');
     setSelectedEventIds(g.invitedEventIds);
-    setIsAddingGuest(true);
   };
 
   const handleDeleteGuest = async (gId: string) => {
@@ -157,19 +139,11 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
       await weddingStorage.removeGuestParty(gId);
       setConfirmDeleteGuestId(null);
     } catch (err: any) {
-      setActionError(err?.message || 'Failed to delete guest household.');
+      setActionError(err?.message || 'Failed to remove guest.');
     }
   };
 
-  const handleCopyGuestLink = (g: GuestParty) => {
-    const url = `${window.location.origin}/?invite=${encodeURIComponent(g.invitationToken)}`;
-    navigator.clipboard.writeText(url);
-    setCopiedGuestId(g.id);
-    setTimeout(() => setCopiedGuestId(null), 2000);
-  };
-
-  // Filtered lists
-  const filteredAdmins = members.filter(m =>
+  const filteredAdmins = staffMembers.filter(m =>
     m.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     m.phone.includes(searchQuery) ||
     (m.email || '').toLowerCase().includes(searchQuery.toLowerCase())
@@ -193,7 +167,7 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
         <div>
           <h3 className="font-serif text-2xl text-[#282622] font-semibold">People & Access</h3>
           <p className="text-xs text-[#81796D]">
-            Manage authorized family administrators and invited guest households with granular event access.
+            View registered wedding guests, adjust function access, and manage wedding team administrators.
           </p>
         </div>
 
@@ -221,7 +195,7 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
             }`}
           >
             <Shield className="w-3.5 h-3.5" />
-            <span>Admins ({members.length})</span>
+            <span>Admins ({staffMembers.length})</span>
           </button>
         </div>
       </div>
@@ -274,33 +248,26 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setEditingGuest(null);
-                setGuestName('');
-                setGuestPhone('');
-                setMaxAttendees(2);
-                setGuestNotes('');
-                setSelectedEventIds(events.map(e => e.id));
-                setIsAddingGuest(true);
-              }}
-              className="py-2 px-3.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium flex items-center gap-1.5 shadow-xs whitespace-nowrap"
-            >
-              <Plus className="w-3.5 h-3.5 text-[#B69A69]" />
-              <span>Add Guest Household</span>
-            </button>
+            {onNavigateInvitations && (
+              <button
+                type="button"
+                onClick={onNavigateInvitations}
+                className="py-2 px-3.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium flex items-center gap-1.5 shadow-xs whitespace-nowrap"
+              >
+                <span>Share General Guest Link</span>
+              </button>
+            )}
           </div>
         )}
 
-        {activeCategory === 'admins' && (
+        {activeCategory === 'admins' && (currentUserRole === 'owner' || currentUserRole === 'admin') && (
           <button
             type="button"
             onClick={() => setIsInvitingAdmin(true)}
             className="py-2 px-3.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium flex items-center gap-1.5 shadow-xs whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5 text-[#B69A69]" />
-            <span>Invite Admin</span>
+            <span>Add Team Member</span>
           </button>
         )}
       </div>
@@ -308,35 +275,33 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
       {/* ======================= GUESTS SECTION ======================= */}
       {activeCategory === 'guests' && (
         <div className="space-y-4">
-          {isAddingGuest && (
+          {editingGuest && (
             <div className="p-6 bg-white rounded-2xl border border-[#B69A69] shadow-lg space-y-4 animate-in fade-in duration-150">
               <div className="flex items-center justify-between pb-2 border-b border-[#E8E1D5]">
                 <h4 className="font-serif text-xl font-semibold text-[#282622]">
-                  {editingGuest ? 'Edit Guest Household' : 'Add New Guest Household'}
+                  Edit Guest Settings
                 </h4>
-                <span className="text-xs text-[#81796D]">Generates Unique Invite Link</span>
+                <span className="text-xs text-[#81796D]">{editingGuest.primaryName}</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                 <div>
-                  <label className="block font-medium text-[#81796D] mb-1">Household / Guest Name *</label>
+                  <label className="block font-medium text-[#81796D] mb-1">Guest Name *</label>
                   <input
                     type="text"
                     value={guestName}
                     onChange={e => setGuestName(e.target.value)}
-                    placeholder="e.g. The Sharma Family, Dr. Rajiv Verma"
                     className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
                     autoFocus
                   />
                 </div>
 
                 <div>
-                  <label className="block font-medium text-[#81796D] mb-1">Mobile Number (Admin-Only) *</label>
+                  <label className="block font-medium text-[#81796D] mb-1">Mobile Number *</label>
                   <input
                     type="tel"
                     value={guestPhone}
                     onChange={e => setGuestPhone(e.target.value)}
-                    placeholder="+91 98200 45678"
                     className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
                   />
                 </div>
@@ -346,7 +311,7 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
                   <input
                     type="number"
                     min={1}
-                    max={12}
+                    max={15}
                     value={maxAttendees}
                     onChange={e => setMaxAttendees(parseInt(e.target.value, 10) || 1)}
                     className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
@@ -359,14 +324,14 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
                     type="text"
                     value={guestNotes}
                     onChange={e => setGuestNotes(e.target.value)}
-                    placeholder="e.g. Bride's maternal uncle, traveling from Delhi, needs lake-view suite"
+                    placeholder="e.g. Bride's maternal uncle, traveling from Delhi"
                     className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
                   />
                 </div>
 
                 <div className="sm:col-span-3 pt-2">
                   <label className="block font-medium text-[#81796D] mb-2 uppercase tracking-wider text-[11px]">
-                    Assign Invited Functions
+                    Permitted Functions
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     {events.map(evt => {
@@ -386,7 +351,11 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
                           }`}
                         >
                           <span className="truncate">{evt.name}</span>
-                          <span className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center text-[10px] ${isSelected ? 'bg-[#B69A69] text-white border-[#B69A69]' : 'border-[#E8E1D5]'}`}>
+                          <span
+                            className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center text-[10px] ${
+                              isSelected ? 'bg-[#B69A69] text-white border-[#B69A69]' : 'border-[#E8E1D5]'
+                            }`}
+                          >
                             {isSelected && '✓'}
                           </span>
                         </div>
@@ -399,7 +368,7 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
               <div className="flex justify-end gap-2 pt-3 border-t border-[#E8E1D5]">
                 <button
                   type="button"
-                  onClick={() => setIsAddingGuest(false)}
+                  onClick={() => setEditingGuest(null)}
                   className="px-4 py-2 border border-[#E8E1D5] rounded-xl text-xs font-medium text-[#81796D]"
                 >
                   Cancel
@@ -410,7 +379,7 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
                   disabled={isSubmitting}
                   className="px-5 py-2 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] disabled:opacity-60 rounded-xl text-xs font-medium"
                 >
-                  {isSubmitting ? 'Saving...' : editingGuest ? 'Update Household' : 'Save & Generate Invite Link'}
+                  {isSubmitting ? 'Saving...' : 'Update Guest'}
                 </button>
               </div>
             </div>
@@ -422,11 +391,11 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#FAF8F3] text-[#81796D] border-b border-[#E8E1D5] uppercase tracking-wider text-[11px]">
                   <tr>
-                    <th className="py-3 px-4 font-medium">Household / Guest</th>
-                    <th className="py-3 px-4 font-medium">Mobile (Admin Only)</th>
-                    <th className="py-3 px-4 font-medium text-center">Invited / Confirmed</th>
+                    <th className="py-3 px-4 font-medium">Guest</th>
+                    <th className="py-3 px-4 font-medium">Mobile</th>
+                    <th className="py-3 px-4 font-medium text-center">Confirmed / Max</th>
                     <th className="py-3 px-4 font-medium">RSVP Status</th>
-                    <th className="py-3 px-4 font-medium">Invited Functions</th>
+                    <th className="py-3 px-4 font-medium">Functions Access</th>
                     <th className="py-3 px-4 font-medium text-right">Actions</th>
                   </tr>
                 </thead>
@@ -434,7 +403,7 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
                   {filteredGuests.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-8 text-center text-[#81796D] italic">
-                        No guest households matching criteria found.
+                        No guests have joined yet. Share your General Guest Invitation Link from Invitations &amp; Links.
                       </td>
                     </tr>
                   ) : (
@@ -475,8 +444,8 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
                               {guest.inviteStatus === 'rsvp_completed'
                                 ? 'RSVP Confirmed'
                                 : guest.inviteStatus === 'viewed'
-                                ? 'Opened Link'
-                                : 'Invite Sent'}
+                                ? 'Joined Wedding'
+                                : 'Pending'}
                             </span>
                           </td>
 
@@ -490,30 +459,8 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => handleCopyGuestLink(guest)}
-                                className="px-2 py-1 bg-white border border-[#E8E1D5] hover:border-[#B69A69] rounded-lg text-[11px] font-medium text-[#282622] inline-flex items-center gap-1"
-                                title="Copy guest invitation link"
-                              >
-                                {copiedGuestId === guest.id ? <Check className="w-3 h-3 text-[#83977B]" /> : <Copy className="w-3 h-3 text-[#81796D]" />}
-                                <span>{copiedGuestId === guest.id ? 'Copied' : 'Link'}</span>
-                              </button>
-
-                              {onOpenGuestPreview && (
-                                <button
-                                  type="button"
-                                  onClick={() => onOpenGuestPreview(guest.invitationToken)}
-                                  className="px-2 py-1 bg-[#FAF8F3] hover:bg-white border border-[#E8E1D5] rounded-lg text-[11px] font-medium text-[#282622] transition-colors inline-flex items-center gap-1"
-                                  title="Open working invitation link"
-                                >
-                                  <ExternalLink className="w-3 h-3 text-[#B69A69]" />
-                                  <span>Open</span>
-                                </button>
-                              )}
-
-                              <button
-                                type="button"
                                 onClick={() => setInspectingGuest(guest)}
-                                className="px-2 py-1 bg-[#282622] text-white hover:bg-[#1F1E1B] rounded-lg text-[11px] font-medium transition-colors"
+                                className="px-2.5 py-1 bg-[#282622] text-white hover:bg-[#1F1E1B] rounded-lg text-[11px] font-medium transition-colors"
                               >
                                 View RSVP
                               </button>
@@ -534,7 +481,7 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
                                     onClick={() => handleDeleteGuest(guest.id)}
                                     className="px-2 py-0.5 bg-red-600 text-white rounded text-[10px]"
                                   >
-                                    Delete
+                                    Remove
                                   </button>
                                   <button
                                     type="button"
@@ -549,7 +496,7 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
                                   type="button"
                                   onClick={() => setConfirmDeleteGuestId(guest.id)}
                                   className="p-1 text-[#81796D] hover:text-red-600"
-                                  title="Delete household"
+                                  title="Remove guest"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -573,7 +520,7 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
           {isInvitingAdmin && (
             <div className="p-6 bg-white rounded-2xl border border-[#B69A69] shadow-lg space-y-4 animate-in fade-in duration-150">
               <div className="flex items-center justify-between pb-2 border-b border-[#E8E1D5]">
-                <h4 className="font-serif text-xl font-semibold text-[#282622]">Invite Family Administrator</h4>
+                <h4 className="font-serif text-xl font-semibold text-[#282622]">Add Family Administrator</h4>
                 <span className="text-xs text-[#81796D]">Privileged Access</span>
               </div>
 
@@ -619,9 +566,9 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
                     onChange={e => setAdminRole(e.target.value as UserRole)}
                     className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
                   >
-                    <option value="owner">Owner (Full Privilege)</option>
+                    {isOwner && <option value="owner">Owner (Full Privilege)</option>}
                     <option value="admin">Administrator (RSVP & Events)</option>
-                    <option value="event_manager">Event Manager (Read & Check-in)</option>
+                    <option value="event_manager">Event Manager (Events & Check-in)</option>
                   </select>
                 </div>
 
@@ -632,8 +579,8 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
                     onChange={e => setAdminSide(e.target.value as FamilySide)}
                     className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
                   >
-                    <option value="bride">Bride's Family</option>
-                    <option value="groom">Groom's Family</option>
+                    <option value="bride">Bride&apos;s Family</option>
+                    <option value="groom">Groom&apos;s Family</option>
                     <option value="joint">Joint Coordinator</option>
                   </select>
                 </div>
@@ -666,7 +613,7 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
                 <thead className="bg-[#FAF8F3] text-[#81796D] border-b border-[#E8E1D5] uppercase tracking-wider text-[11px]">
                   <tr>
                     <th className="py-3 px-4 font-medium">Administrator</th>
-                    <th className="py-3 px-4 font-medium">Mobile Number</th>
+                    <th className="py-3 px-4 font-medium">Contact</th>
                     <th className="py-3 px-4 font-medium">Role</th>
                     <th className="py-3 px-4 font-medium">Side</th>
                     <th className="py-3 px-4 font-medium">Status</th>
@@ -676,6 +623,7 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
                 <tbody className="divide-y divide-[#E8E1D5]">
                   {filteredAdmins.map(admin => {
                     const isConfirming = confirmDeleteMemberId === admin.id;
+                    const canModifyRow = admin.role !== 'owner' && (isOwner || currentUserRole === 'admin');
                     return (
                       <tr key={admin.id} className="hover:bg-[#FAF8F3]/50 transition-colors">
                         <td className="py-3.5 px-4 font-medium text-[#282622]">
@@ -697,7 +645,7 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
                           </span>
                         </td>
                         <td className="py-3.5 px-4 capitalize text-[#81796D]">
-                          {admin.side}'s Side
+                          {admin.side}&apos;s Side
                         </td>
                         <td className="py-3.5 px-4">
                           <span className="text-[#83977B] font-medium flex items-center gap-1">
@@ -706,40 +654,46 @@ export function PeopleTab({ wedding, onOpenGuestPreview }: PeopleTabProps) {
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-right space-x-2">
-                          <button
-                            type="button"
-                            onClick={() => handleChangeRole(admin.id, admin.role)}
-                            className="px-2 py-1 bg-white border border-[#E8E1D5] hover:border-[#B69A69] rounded-lg text-[11px] font-medium text-[#282622] transition-colors"
-                          >
-                            Change Role
-                          </button>
+                          {canModifyRow ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleChangeRole(admin.id, admin.role)}
+                                className="px-2 py-1 bg-white border border-[#E8E1D5] hover:border-[#B69A69] rounded-lg text-[11px] font-medium text-[#282622] transition-colors"
+                              >
+                                Switch Role
+                              </button>
 
-                          {isConfirming ? (
-                            <span className="inline-flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveMember(admin.id)}
-                                className="px-2 py-0.5 bg-red-600 text-white rounded text-[10px]"
-                              >
-                                Remove
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteMemberId(null)}
-                                className="px-1.5 py-0.5 border border-[#E8E1D5] rounded text-[10px]"
-                              >
-                                Cancel
-                              </button>
-                            </span>
+                              {isConfirming ? (
+                                <span className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveMember(admin.id)}
+                                    className="px-2 py-0.5 bg-red-600 text-white rounded text-[10px]"
+                                  >
+                                    Remove
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteMemberId(null)}
+                                    className="px-1.5 py-0.5 border border-[#E8E1D5] rounded text-[10px]"
+                                  >
+                                    Cancel
+                                  </button>
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteMemberId(admin.id)}
+                                  className="p-1 text-[#81796D] hover:text-red-600 transition-colors"
+                                  title="Remove administrator"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </>
                           ) : (
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteMemberId(admin.id)}
-                              className="p-1 text-[#81796D] hover:text-red-600 transition-colors"
-                              title="Revoke access"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            <span className="text-[11px] text-[#81796D]">Primary Owner</span>
                           )}
                         </td>
                       </tr>

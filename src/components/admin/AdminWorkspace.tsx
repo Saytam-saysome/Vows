@@ -12,7 +12,8 @@ import {
   X,
   BarChart3,
   LogOut,
-  ArrowLeft
+  ArrowLeft,
+  Lock,
 } from 'lucide-react';
 import { Wedding, UserProfile } from '../../types/wedding';
 import { weddingStorage } from '../../services/storage';
@@ -32,9 +33,10 @@ interface AdminWorkspaceProps {
   onSwitchWedding: (newWeddingId: string) => void;
   onBackToDashboard: () => void;
   onLogout: () => void;
-  onOpenGuestPortal: (token?: string, eventId?: string) => void;
-  onOpenEventLink: (eventId: string) => void;
+  onOpenGuestPortal: () => void;
+  onPreviewGuestInviteLink: (token: string) => void;
   onOpenSupabaseModal: () => void;
+  onWeddingDeleted: (weddingTitle: string) => void;
 }
 
 export function AdminWorkspace({
@@ -44,19 +46,30 @@ export function AdminWorkspace({
   onBackToDashboard,
   onLogout,
   onOpenGuestPortal,
-  onOpenEventLink,
+  onPreviewGuestInviteLink,
   onOpenSupabaseModal,
+  onWeddingDeleted,
 }: AdminWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<string>('overview');
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
-  const [wedding, setWedding] = useState<Wedding | undefined>(weddingStorage.getWeddingById(weddingId));
-  const [allWeddings, setAllWeddings] = useState<Wedding[]>(weddingStorage.getWeddingsForUser(currentUser));
+  const [wedding, setWedding] = useState<Wedding | undefined>(
+    weddingStorage.getWeddingById(weddingId)
+  );
+  const [allWeddings, setAllWeddings] = useState<Wedding[]>(() =>
+    weddingStorage
+      .getWeddingsForUser(currentUser)
+      .filter(w => weddingStorage.getUserRoleForWedding(w.id, currentUser) !== 'guest')
+  );
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isWeddingDropdownOpen, setIsWeddingDropdownOpen] = useState(false);
 
   const loadData = () => {
     setWedding(weddingStorage.getWeddingById(weddingId));
-    setAllWeddings(weddingStorage.getWeddingsForUser(currentUser));
+    setAllWeddings(
+      weddingStorage
+        .getWeddingsForUser(currentUser)
+        .filter(w => weddingStorage.getUserRoleForWedding(w.id, currentUser) !== 'guest')
+    );
   };
 
   useEffect(() => {
@@ -65,16 +78,42 @@ export function AdminWorkspace({
     return () => window.removeEventListener('vows_database_change', loadData);
   }, [weddingId, currentUser.id]);
 
+  const userRole = weddingStorage.getUserRoleForWedding(weddingId, currentUser);
+
   if (!wedding) {
     return (
       <div className="min-h-screen bg-[#FAF8F3] flex items-center justify-center p-6 text-center">
         <div className="space-y-4">
           <h2 className="font-serif text-2xl text-[#282622]">Wedding Workspace Not Found</h2>
           <button
+            type="button"
             onClick={onBackToDashboard}
             className="px-4 py-2 bg-[#282622] text-[#FAF8F3] rounded-xl text-xs"
           >
             Return to Couple Hub
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (userRole === 'guest' || !userRole) {
+    return (
+      <div className="min-h-screen bg-[#FAF8F3] flex items-center justify-center p-6 text-center">
+        <div className="max-w-md bg-white p-8 rounded-3xl border border-[#E8E1D5] space-y-4 shadow-sm">
+          <div className="w-12 h-12 rounded-2xl bg-[#FAF8F3] border border-[#E8E1D5] text-[#B69A69] flex items-center justify-center mx-auto">
+            <Lock className="w-5 h-5" />
+          </div>
+          <h2 className="font-serif text-2xl text-[#282622]">Administrator Access Required</h2>
+          <p className="text-xs text-[#81796D] leading-relaxed">
+            Your account is registered as a Guest for this celebration. Guests can view schedules and submit RSVPs from the Guest Dashboard.
+          </p>
+          <button
+            type="button"
+            onClick={onBackToDashboard}
+            className="px-5 py-2.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium"
+          >
+            Return to Your Weddings
           </button>
         </div>
       </div>
@@ -149,7 +188,9 @@ export function AdminWorkspace({
                       setIsWeddingDropdownOpen(false);
                     }}
                     className={`w-full px-3 py-2 text-left flex items-center gap-2.5 hover:bg-[#FAF8F3] transition-colors ${
-                      w.id === wedding.id ? 'bg-[#FAF8F3] font-medium text-[#B69A69]' : 'text-[#282622]'
+                      w.id === wedding.id
+                        ? 'bg-[#FAF8F3] font-medium text-[#B69A69]'
+                        : 'text-[#282622]'
                     }`}
                   >
                     <img
@@ -159,7 +200,9 @@ export function AdminWorkspace({
                       className="w-7 h-7 rounded-md object-cover"
                     />
                     <div className="truncate text-xs">
-                      <p className="font-medium truncate">{w.brideName} & {w.groomName}</p>
+                      <p className="font-medium truncate">
+                        {w.brideName} & {w.groomName}
+                      </p>
                       <p className="text-[10px] text-[#81796D] truncate">{w.location}</p>
                     </div>
                   </button>
@@ -173,9 +216,9 @@ export function AdminWorkspace({
         <div className="flex items-center gap-2.5">
           <button
             type="button"
-            onClick={() => onOpenGuestPortal()}
+            onClick={onOpenGuestPortal}
             className="py-1.5 px-3 bg-[#FAF8F3] hover:bg-[#F2EDE3] border border-[#E8E1D5] text-[#282622] rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap"
-            title="Preview Guest Invitation Portal"
+            title="Preview Guest Dashboard"
           >
             <ExternalLink className="w-3.5 h-3.5 text-[#B69A69]" />
             <span className="hidden sm:inline">Preview Guest Portal</span>
@@ -227,7 +270,9 @@ export function AdminWorkspace({
                         : 'text-[#81796D] hover:text-[#282622] hover:bg-[#FAF8F3]'
                     }`}
                   >
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-[#B69A69]' : 'text-[#81796D]'}`} />
+                    <Icon
+                      className={`w-4 h-4 ${isActive ? 'text-[#B69A69]' : 'text-[#81796D]'}`}
+                    />
                     <span>{item.label}</span>
                   </button>
                 );
@@ -243,7 +288,9 @@ export function AdminWorkspace({
               </div>
               <div className="truncate">
                 <p className="font-medium text-[#282622] truncate">{currentUser.fullName}</p>
-                <p className="text-[10px] text-[#81796D] truncate">{currentUser.email || currentUser.phone}</p>
+                <p className="text-[10px] text-[#81796D] truncate">
+                  {currentUser.email || currentUser.phone}
+                </p>
               </div>
             </div>
 
@@ -264,7 +311,6 @@ export function AdminWorkspace({
             <EventDetailEditor
               eventId={selectedEventId}
               onBack={() => setSelectedEventId(null)}
-              onOpenEventLink={onOpenEventLink}
             />
           ) : (
             <>
@@ -280,37 +326,32 @@ export function AdminWorkspace({
                 <EventsTab
                   wedding={wedding}
                   onSelectEvent={id => setSelectedEventId(id)}
-                  onOpenEventLink={onOpenEventLink}
                 />
               )}
 
               {activeTab === 'people' && (
                 <PeopleTab
                   wedding={wedding}
-                  onOpenGuestPreview={token => onOpenGuestPortal(token)}
+                  onNavigateInvitations={() => handleTabClick('invitations')}
                 />
               )}
 
-              {activeTab === 'announcements' && (
-                <AnnouncementsTab wedding={wedding} />
-              )}
+              {activeTab === 'announcements' && <AnnouncementsTab wedding={wedding} />}
 
               {activeTab === 'invitations' && (
                 <InvitationsTab
                   wedding={wedding}
-                  onOpenGuestPortal={(token, evtId) => onOpenGuestPortal(token, evtId)}
-                  onOpenEventLink={onOpenEventLink}
+                  onPreviewGuestLink={onPreviewGuestInviteLink}
                 />
               )}
 
-              {activeTab === 'analytics' && (
-                <AnalyticsTab wedding={wedding} />
-              )}
+              {activeTab === 'analytics' && <AnalyticsTab wedding={wedding} />}
 
               {activeTab === 'settings' && (
                 <SettingsTab
                   wedding={wedding}
                   onOpenSupabaseModal={onOpenSupabaseModal}
+                  onWeddingDeleted={onWeddingDeleted}
                 />
               )}
             </>

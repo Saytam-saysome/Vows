@@ -6,7 +6,9 @@ import {
   ArrowRight,
   Search,
   LogOut,
-  Database
+  Database,
+  CheckCircle2,
+  X,
 } from 'lucide-react';
 import { Wedding, UserProfile } from '../../types/wedding';
 import { weddingStorage } from '../../services/storage';
@@ -14,19 +16,25 @@ import { weddingStorage } from '../../services/storage';
 interface CoupleDashboardProps {
   currentUser: UserProfile;
   onOpenWedding: (weddingId: string) => void;
+  onOpenGuestDashboard: (weddingId: string) => void;
   onCreateNewWedding: () => void;
-  onOpenGuestPreview: (token?: string) => void;
+  onOpenGuestPreview: (weddingId: string) => void;
   onLogout: () => void;
   onOpenSupabaseModal: () => void;
+  deletedBanner?: string | null;
+  onDismissDeletedBanner?: () => void;
 }
 
 export function CoupleDashboard({
   currentUser,
   onOpenWedding,
+  onOpenGuestDashboard,
   onCreateNewWedding,
   onOpenGuestPreview,
   onLogout,
   onOpenSupabaseModal,
+  deletedBanner,
+  onDismissDeletedBanner,
 }: CoupleDashboardProps) {
   const [userWeddings, setUserWeddings] = useState<Wedding[]>([]);
   const [filter, setFilter] = useState<'all' | 'upcoming' | 'shared'>('all');
@@ -42,9 +50,7 @@ export function CoupleDashboard({
     return () => window.removeEventListener('vows_database_change', loadData);
   }, [currentUser.id]);
 
-  const displayedBase = userWeddings.length > 0 ? userWeddings : [];
-
-  const filteredWeddings = displayedBase.filter(w => {
+  const filteredWeddings = userWeddings.filter(w => {
     const matchSearch =
       w.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       w.brideName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -73,13 +79,15 @@ export function CoupleDashboard({
                   Couple & Planner Hub
                 </span>
                 <span className="text-xs text-[#81796D]">·</span>
-                <span className="text-xs text-[#81796D]">{currentUser.email || currentUser.phone}</span>
+                <span className="text-xs text-[#81796D]">
+                  {currentUser.email || currentUser.phone}
+                </span>
               </div>
               <h1 className="font-serif text-3xl sm:text-4xl text-[#282622] font-normal">
                 Namaste, {currentUser.fullName}
               </h1>
               <p className="text-xs sm:text-sm text-[#81796D]">
-                Create your wedding workspace, manage events, invite family admins, and generate personalized guest links.
+                Create your wedding workspace, manage celebrations, share your general guest &amp; admin links, or view celebrations you joined.
               </p>
             </div>
 
@@ -168,7 +176,25 @@ export function CoupleDashboard({
       </section>
 
       {/* Main Wedding Cards Grid */}
-      <section className="max-w-7xl mx-auto px-6 py-12 space-y-10">
+      <section className="max-w-7xl mx-auto px-6 py-12 space-y-8">
+        {deletedBanner && (
+          <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs text-emerald-900 flex items-center justify-between gap-3 shadow-xs">
+            <div className="flex items-center gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-[#83977B] shrink-0" />
+              <span>{deletedBanner}</span>
+            </div>
+            {onDismissDeletedBanner && (
+              <button
+                type="button"
+                onClick={onDismissDeletedBanner}
+                className="p-1 rounded-lg hover:bg-emerald-100 text-emerald-800"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+
         <div>
           <div className="mb-6 flex items-center justify-between">
             <div>
@@ -176,7 +202,7 @@ export function CoupleDashboard({
               <p className="text-xs text-[#81796D]">
                 {userWeddings.length === 0
                   ? 'Get started by creating your wedding workspace below.'
-                  : 'Select a celebration to open its administration workspace.'}
+                  : 'Select a celebration to open your Administration Workspace or Guest Dashboard.'}
               </p>
             </div>
           </div>
@@ -195,7 +221,7 @@ export function CoupleDashboard({
                   + Create a New Wedding
                 </h3>
                 <p className="text-xs text-[#81796D] max-w-xs leading-relaxed">
-                  Set up functions (Haldi, Mehendi, Sangeet, Wedding), invite family co-planners, and generate guest links.
+                  Set up functions (Haldi, Mehendi, Sangeet, Wedding), share your admin invitation link, and publish a general guest link.
                 </p>
               </div>
               <span className="py-2 px-4 rounded-xl border border-[#E8E1D5] text-xs font-medium text-[#282622] group-hover:bg-[#FAF8F3] group-hover:border-[#B69A69] transition-colors">
@@ -205,15 +231,17 @@ export function CoupleDashboard({
 
             {/* Wedding Cards */}
             {filteredWeddings.map(wedding => {
-              const stats = weddingStorage.getWeddingStats(wedding.id);
+              const role =
+                weddingStorage.getUserRoleForWedding(wedding.id, currentUser) ??
+                (wedding.createdBy === currentUser.id ? 'owner' : 'guest');
+              const isGuest = role === 'guest';
               const events = weddingStorage.getEvents(wedding.id);
-              const members = weddingStorage.getMembers(wedding.id);
-              const currentMember = members.find(
-                m =>
-                  m.userId === currentUser.id ||
-                  (currentUser.email && m.email && m.email.toLowerCase() === currentUser.email.toLowerCase())
-              );
-              const roleLabel = currentMember ? currentMember.role : wedding.createdBy === currentUser.id ? 'owner' : 'admin';
+              const stats = isGuest ? null : weddingStorage.getWeddingStats(wedding.id);
+              const guestRsvpCount = isGuest
+                ? weddingStorage
+                    .getRSVPs(wedding.id)
+                    .filter(r => r.status === 'attending').length
+                : 0;
 
               return (
                 <div
@@ -230,10 +258,14 @@ export function CoupleDashboard({
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-between p-4 text-white">
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded-md bg-white/20 backdrop-blur-xs text-white border border-white/20">
-                          Role: {roleLabel.toUpperCase()}
+                          Role: {role.toUpperCase()}
                         </span>
                         <span className="text-[10px] text-white/90 font-medium">
-                          {wedding.status === 'planning' ? 'Planning Active' : wedding.status}
+                          {isGuest
+                            ? 'Guest Pass'
+                            : wedding.status === 'planning'
+                            ? 'Planning Active'
+                            : wedding.status}
                         </span>
                       </div>
 
@@ -267,47 +299,76 @@ export function CoupleDashboard({
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                        <div className="p-2 bg-[#FAF8F3] rounded-lg border border-[#E8E1D5]">
-                          <p className="font-serif text-base font-semibold text-[#282622] tabular-nums">
-                            {stats.totalGuestHouseholds}
-                          </p>
-                          <p className="text-[10px] text-[#81796D]">Households</p>
+                      {isGuest ? (
+                        <div className="grid grid-cols-2 gap-2 text-center text-xs">
+                          <div className="p-2 bg-[#FAF8F3] rounded-lg border border-[#E8E1D5]">
+                            <p className="font-serif text-base font-semibold text-[#282622] tabular-nums">
+                              {events.length}
+                            </p>
+                            <p className="text-[10px] text-[#81796D]">Invited Functions</p>
+                          </div>
+                          <div className="p-2 bg-[#FAF8F3] rounded-lg border border-[#E8E1D5]">
+                            <p className="font-serif text-base font-semibold text-[#83977B] tabular-nums">
+                              {guestRsvpCount}
+                            </p>
+                            <p className="text-[10px] text-[#81796D]">Your RSVPs Attending</p>
+                          </div>
                         </div>
-                        <div className="p-2 bg-[#FAF8F3] rounded-lg border border-[#E8E1D5]">
-                          <p className="font-serif text-base font-semibold text-[#83977B] tabular-nums">
-                            {stats.totalConfirmedAttendees}
-                          </p>
-                          <p className="text-[10px] text-[#81796D]">Confirmed</p>
-                        </div>
-                        <div className="p-2 bg-[#FAF8F3] rounded-lg border border-[#E8E1D5]">
-                          <p className="font-serif text-base font-semibold text-[#B69A69] tabular-nums">
-                            {stats.totalVegCount}
-                          </p>
-                          <p className="text-[10px] text-[#81796D]">Veg Meals</p>
-                        </div>
-                      </div>
+                      ) : (
+                        stats && (
+                          <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                            <div className="p-2 bg-[#FAF8F3] rounded-lg border border-[#E8E1D5]">
+                              <p className="font-serif text-base font-semibold text-[#282622] tabular-nums">
+                                {stats.totalGuestHouseholds}
+                              </p>
+                              <p className="text-[10px] text-[#81796D]">Households</p>
+                            </div>
+                            <div className="p-2 bg-[#FAF8F3] rounded-lg border border-[#E8E1D5]">
+                              <p className="font-serif text-base font-semibold text-[#83977B] tabular-nums">
+                                {stats.totalConfirmedAttendees}
+                              </p>
+                              <p className="text-[10px] text-[#81796D]">Confirmed</p>
+                            </div>
+                            <div className="p-2 bg-[#FAF8F3] rounded-lg border border-[#E8E1D5]">
+                              <p className="font-serif text-base font-semibold text-[#B69A69] tabular-nums">
+                                {stats.totalVegCount}
+                              </p>
+                              <p className="text-[10px] text-[#81796D]">Veg Meals</p>
+                            </div>
+                          </div>
+                        )
+                      )}
                     </div>
 
                     <div className="pt-2 flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onOpenWedding(wedding.id)}
-                        className="flex-1 py-2.5 px-4 rounded-xl bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] text-xs font-medium transition-colors flex items-center justify-center gap-1.5"
-                      >
-                        <span>Open Workspace</span>
-                        <ArrowRight className="w-3.5 h-3.5 text-[#B69A69]" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const parties = weddingStorage.getGuestParties(wedding.id);
-                          onOpenGuestPreview(parties[0]?.invitationToken);
-                        }}
-                        className="py-2.5 px-3 rounded-xl border border-[#E8E1D5] hover:border-[#B69A69] hover:bg-[#FAF8F3] text-[#282622] text-xs font-medium transition-colors"
-                      >
-                        Guest View
-                      </button>
+                      {isGuest ? (
+                        <button
+                          type="button"
+                          onClick={() => onOpenGuestDashboard(wedding.id)}
+                          className="flex-1 py-2.5 px-4 rounded-xl bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] text-xs font-medium transition-colors flex items-center justify-center gap-1.5"
+                        >
+                          <span>Open Guest Dashboard</span>
+                          <ArrowRight className="w-3.5 h-3.5 text-[#B69A69]" />
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onOpenWedding(wedding.id)}
+                            className="flex-1 py-2.5 px-4 rounded-xl bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] text-xs font-medium transition-colors flex items-center justify-center gap-1.5"
+                          >
+                            <span>Open Workspace</span>
+                            <ArrowRight className="w-3.5 h-3.5 text-[#B69A69]" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onOpenGuestPreview(wedding.id)}
+                            className="py-2.5 px-3 rounded-xl border border-[#E8E1D5] hover:border-[#B69A69] hover:bg-[#FAF8F3] text-[#282622] text-xs font-medium transition-colors"
+                          >
+                            Guest View
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>

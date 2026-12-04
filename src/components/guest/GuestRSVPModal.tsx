@@ -124,7 +124,6 @@ export function GuestRSVPModal({
         eventId: event.id,
         status,
         attendees: status === 'attending' ? attendees : [],
-        invitationToken: guestParty.invitationToken,
       });
 
       setSubmitting(false);

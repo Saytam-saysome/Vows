@@ -10,8 +10,6 @@ import {
   Edit2,
   Check,
   Shirt,
-  Link2,
-  Copy
 } from 'lucide-react';
 import { WeddingEvent, EventSection } from '../../../types/wedding';
 import { weddingStorage } from '../../../services/storage';
@@ -19,15 +17,13 @@ import { weddingStorage } from '../../../services/storage';
 interface EventDetailEditorProps {
   eventId: string;
   onBack: () => void;
-  onOpenEventLink?: (eventId: string) => void;
 }
 
-export function EventDetailEditor({ eventId, onBack, onOpenEventLink }: EventDetailEditorProps) {
+export function EventDetailEditor({ eventId, onBack }: EventDetailEditorProps) {
   const [event, setEvent] = useState<WeddingEvent | undefined>(weddingStorage.getEventById(eventId));
   const [sections, setSections] = useState<EventSection[]>([]);
   const [isEditingEvent, setIsEditingEvent] = useState(false);
   const [confirmDeleteSectionId, setConfirmDeleteSectionId] = useState<string | null>(null);
-  const [copiedLink, setCopiedLink] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -85,14 +81,6 @@ export function EventDetailEditor({ eventId, onBack, onOpenEventLink }: EventDet
       </div>
     );
   }
-
-  const eventUrl = `${window.location.origin}/?event=${encodeURIComponent(event.id)}`;
-
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(eventUrl);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2000);
-  };
 
   const handleSaveEventDetails = async () => {
     if (isSubmitting) return;
@@ -166,25 +154,6 @@ export function EventDetailEditor({ eventId, onBack, onOpenEventLink }: EventDet
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleCopyLink}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium border border-[#E8E1D5] bg-white hover:border-[#B69A69] text-[#282622] flex items-center gap-1.5 transition-colors"
-          >
-            {copiedLink ? <Check className="w-3.5 h-3.5 text-[#83977B]" /> : <Copy className="w-3.5 h-3.5 text-[#B69A69]" />}
-            <span>{copiedLink ? 'Link Copied' : 'Copy Event Link'}</span>
-          </button>
-
-          {onOpenEventLink && (
-            <button
-              type="button"
-              onClick={() => onOpenEventLink(event.id)}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium border border-[#E8E1D5] bg-[#FAF8F3] hover:border-[#B69A69] text-[#282622] flex items-center gap-1.5 transition-colors"
-            >
-              <ExternalLink className="w-3.5 h-3.5 text-[#B69A69]" />
-              <span>Open Link</span>
-            </button>
-          )}
 
           <button
             type="button"
@@ -225,17 +194,6 @@ export function EventDetailEditor({ eventId, onBack, onOpenEventLink }: EventDet
           </button>
         </div>
       )}
-
-      {/* Shareable Event URL Banner */}
-      <div className="p-3.5 bg-white rounded-xl border border-[#E8E1D5] flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2 text-[#81796D]">
-          <Link2 className="w-4 h-4 text-[#B69A69]" />
-          <span>Direct Event Link:</span>
-          <code className="bg-[#FAF8F3] px-2 py-0.5 rounded border border-[#E8E1D5] text-[#282622] font-mono">
-            {eventUrl}
-          </code>
-        </div>
-      </div>
 
       {/* Hero Visual Card */}
       <div className="relative rounded-2xl overflow-hidden border border-[#E8E1D5] bg-[#F2EDE3]">

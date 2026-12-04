@@ -6,9 +6,8 @@ import {
   DollarSign,
   Briefcase,
   Database,
-  Lock,
-  Layers,
-  Sparkles
+  Trash2,
+  AlertTriangle,
 } from 'lucide-react';
 import { Wedding } from '../../../types/wedding';
 import { weddingStorage } from '../../../services/storage';
@@ -16,9 +15,17 @@ import { weddingStorage } from '../../../services/storage';
 interface SettingsTabProps {
   wedding: Wedding;
   onOpenSupabaseModal: () => void;
+  onWeddingDeleted?: (weddingTitle: string) => void;
 }
 
-export function SettingsTab({ wedding, onOpenSupabaseModal }: SettingsTabProps) {
+export function SettingsTab({
+  wedding,
+  onOpenSupabaseModal,
+  onWeddingDeleted,
+}: SettingsTabProps) {
+  const userRole = weddingStorage.getUserRoleForWedding(wedding.id);
+  const isOwner = userRole === 'owner';
+
   const [brideName, setBrideName] = useState(wedding.brideName);
   const [groomName, setGroomName] = useState(wedding.groomName);
   const [title, setTitle] = useState(wedding.title);
@@ -28,6 +35,11 @@ export function SettingsTab({ wedding, onOpenSupabaseModal }: SettingsTabProps) 
   const [saved, setSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  // Manual Wedding Deletion Modal state (never auto-deletes on open)
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const handleSave = async () => {
     if (isSaving) return;
@@ -48,6 +60,22 @@ export function SettingsTab({ wedding, onOpenSupabaseModal }: SettingsTabProps) 
       setSaveError(err?.message || 'Failed to update wedding details.');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleConfirmDeleteWedding = async () => {
+    if (isDeleting || !isOwner) return;
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      const deletedTitle = wedding.title;
+      await weddingStorage.deleteWedding(wedding.id);
+      setIsDeleteModalOpen(false);
+      onWeddingDeleted?.(deletedTitle);
+    } catch (err: any) {
+      setDeleteError(err?.message || 'Unable to delete this wedding. Please try again.');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -75,7 +103,7 @@ export function SettingsTab({ wedding, onOpenSupabaseModal }: SettingsTabProps) 
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
           <div>
-            <label className="block font-medium text-[#81796D] mb-1">Bride's Name</label>
+            <label className="block font-medium text-[#81796D] mb-1">Bride&apos;s Name</label>
             <input
               type="text"
               value={brideName}
@@ -85,7 +113,7 @@ export function SettingsTab({ wedding, onOpenSupabaseModal }: SettingsTabProps) 
           </div>
 
           <div>
-            <label className="block font-medium text-[#81796D] mb-1">Groom's Name</label>
+            <label className="block font-medium text-[#81796D] mb-1">Groom&apos;s Name</label>
             <input
               type="text"
               value={groomName}
@@ -169,6 +197,7 @@ export function SettingsTab({ wedding, onOpenSupabaseModal }: SettingsTabProps) 
         </div>
 
         <button
+          type="button"
           onClick={onOpenSupabaseModal}
           className="px-4 py-2 border border-[#E8E1D5] hover:border-[#B69A69] bg-[#FAF8F3] rounded-xl text-xs font-medium text-[#282622] transition-colors whitespace-nowrap self-start sm:self-auto"
         >
@@ -240,6 +269,79 @@ export function SettingsTab({ wedding, onOpenSupabaseModal }: SettingsTabProps) 
           </div>
         </div>
       </div>
+
+      {/* Owner-Only Manual Wedding Deletion */}
+      {isOwner && (
+        <div className="bg-white p-6 rounded-2xl border border-red-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-red-700">
+              <AlertTriangle className="w-4 h-4" />
+              <h4 className="font-serif text-lg font-semibold">Delete Wedding</h4>
+            </div>
+            <p className="text-xs text-[#81796D] max-w-xl leading-relaxed">
+              Permanently remove this wedding workspace along with all events, guest records, RSVPs, announcements, and invitation links. Your user account will remain intact.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setDeleteError(null);
+              setIsDeleteModalOpen(true);
+            }}
+            className="px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap self-start sm:self-auto shadow-xs"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Delete Wedding</span>
+          </button>
+        </div>
+      )}
+
+      {/* Confirmation Modal */}
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 z-50 bg-[#282622]/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-[#E8E1D5] w-full max-w-md rounded-2xl shadow-2xl p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="space-y-1.5">
+                <h4 className="font-serif text-xl font-semibold text-[#282622]">
+                  Delete Wedding
+                </h4>
+                <p className="text-xs text-[#81796D] leading-relaxed">
+                  Are you sure you want to delete this wedding? This action cannot be undone. All associated guests, events, RSVPs, announcements and wedding data will be permanently deleted.
+                </p>
+              </div>
+            </div>
+
+            {deleteError && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700">
+                {deleteError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#E8E1D5]">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setIsDeleteModalOpen(false)}
+                className="px-4 py-2 border border-[#E8E1D5] bg-white hover:bg-[#FAF8F3] disabled:opacity-50 rounded-xl text-xs font-medium text-[#282622] transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmDeleteWedding}
+                className="px-4 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white rounded-xl text-xs font-medium transition-colors shadow-xs"
+              >
+                {isDeleting ? 'Deleting...' : 'Yes, Delete Wedding'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

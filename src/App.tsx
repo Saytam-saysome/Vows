@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { weddingStorage } from './services/storage';
-import { UserProfile } from './types/wedding';
+import { UserProfile, UserRole } from './types/wedding';
 
 import { SupabaseInfoModal } from './components/common/SupabaseInfoModal';
 import { Header } from './components/layout/Header';
@@ -13,39 +13,36 @@ import { CoupleDashboard } from './components/couple/CoupleDashboard';
 import { CreateWeddingModal } from './components/couple/CreateWeddingModal';
 import { AdminWorkspace } from './components/admin/AdminWorkspace';
 import { GuestPortal } from './components/guest/GuestPortal';
+import { InvitationLandingPage } from './components/guest/InvitationLandingPage';
+
+function parseInviteLandingFromUrl(): { mode: 'guest' | 'admin'; token: string } | null {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const adminToken = params.get('admin_invite');
+  if (adminToken) return { mode: 'admin', token: adminToken };
+  const guestToken = params.get('guest_invite') || params.get('invite');
+  if (guestToken) return { mode: 'guest', token: guestToken };
+  return null;
+}
 
 export default function App() {
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => weddingStorage.getCurrentUser());
-  const [currentView, setCurrentView] = useState<'entry' | 'couple' | 'admin' | 'guest'>(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('invite') || params.get('event')) {
-        return 'guest';
-      }
-    }
-    return weddingStorage.getCurrentUser() ? 'couple' : 'entry';
-  });
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(() =>
+    weddingStorage.getCurrentUser()
+  );
+  const [inviteLanding, setInviteLanding] = useState<{
+    mode: 'guest' | 'admin';
+    token: string;
+  } | null>(() => parseInviteLandingFromUrl());
 
-  const [activeWeddingId, setActiveWeddingId] = useState<string>(() => weddingStorage.getActiveWeddingId());
-  const [guestToken, setGuestToken] = useState<string | undefined>(() => {
-    if (typeof window !== 'undefined') {
-      return new URLSearchParams(window.location.search).get('invite') || undefined;
-    }
-    return undefined;
-  });
-  const [guestEventId, setGuestEventId] = useState<string | undefined>(() => {
-    if (typeof window !== 'undefined') {
-      return new URLSearchParams(window.location.search).get('event') || undefined;
-    }
-    return undefined;
-  });
-  const [pendingAdminInviteToken, setPendingAdminInviteToken] = useState<string | undefined>(() => {
-    if (typeof window !== 'undefined') {
-      return new URLSearchParams(window.location.search).get('admin_invite') || undefined;
-    }
-    return undefined;
-  });
+  const [currentView, setCurrentView] = useState<'entry' | 'couple' | 'admin' | 'guest'>(() =>
+    weddingStorage.getCurrentUser() ? 'couple' : 'entry'
+  );
+
+  const [activeWeddingId, setActiveWeddingId] = useState<string>(() =>
+    weddingStorage.getActiveWeddingId()
+  );
   const [isGuestPreviewFromAdmin, setIsGuestPreviewFromAdmin] = useState(false);
+  const [deletedBanner, setDeletedBanner] = useState<string | null>(null);
 
   // Modals
   const [isAuthOpen, setIsAuthOpen] = useState(false);
@@ -61,33 +58,17 @@ export default function App() {
       setActiveWeddingId(weddingStorage.getActiveWeddingId());
 
       if (user) {
-        setCurrentView(prev => {
-          if (prev === 'entry') {
-            const params = new URLSearchParams(window.location.search);
-            if (params.get('invite') || params.get('event')) return 'guest';
-            return 'couple';
-          }
-          return prev;
-        });
+        setCurrentView(prev => (prev === 'entry' ? 'couple' : prev));
       } else {
-        setCurrentView(prev => (prev === 'couple' || prev === 'admin' ? 'entry' : prev));
+        setCurrentView(prev => (prev !== 'entry' ? 'entry' : prev));
       }
     };
 
     const handlePopState = () => {
-      const params = new URLSearchParams(window.location.search);
-      const invite = params.get('invite') || undefined;
-      const event = params.get('event') || undefined;
-      const adminInv = params.get('admin_invite') || undefined;
-      setPendingAdminInviteToken(adminInv);
-      if (invite || event) {
-        setGuestToken(invite);
-        setGuestEventId(event);
+      const parsed = parseInviteLandingFromUrl();
+      setInviteLanding(parsed);
+      if (!parsed) {
         setIsGuestPreviewFromAdmin(false);
-        setCurrentView('guest');
-      } else {
-        setGuestToken(undefined);
-        setGuestEventId(undefined);
         setCurrentView(weddingStorage.getCurrentUser() ? 'couple' : 'entry');
       }
     };
@@ -100,34 +81,21 @@ export default function App() {
     };
   }, []);
 
-  // Automatically accept admin invitation link once authenticated
-  useEffect(() => {
-    if (!currentUser || !pendingAdminInviteToken) return;
-    const token = pendingAdminInviteToken;
-    setPendingAdminInviteToken(undefined);
-
-    weddingStorage
-      .acceptAdminInvitation(token)
-      .then(wId => {
-        weddingStorage.setActiveWeddingId(wId);
-        setActiveWeddingId(wId);
-        setCurrentView('admin');
-        window.history.replaceState({}, '', '/');
-      })
-      .catch(err => {
-        console.error('Admin invitation acceptance failed:', err);
-      });
-  }, [currentUser?.id, pendingAdminInviteToken]);
-
-  const handleAuthSuccess = (target: 'couple' | 'admin' | 'guest', token?: string) => {
+  const handleAuthSuccess = (
+    target: 'couple' | 'admin' | 'guest',
+    inviteToken?: string,
+    inviteMode?: 'guest' | 'admin'
+  ) => {
     const user = weddingStorage.getCurrentUser();
     setCurrentUser(user);
     setActiveWeddingId(weddingStorage.getActiveWeddingId());
-    if (target === 'guest' && token) {
-      setGuestToken(token);
-      setGuestEventId(undefined);
-      setIsGuestPreviewFromAdmin(false);
-      setCurrentView('guest');
+
+    if (inviteToken) {
+      const resolvedMode: 'guest' | 'admin' =
+        inviteMode || (target === 'admin' ? 'admin' : 'guest');
+      const paramKey = resolvedMode === 'admin' ? 'admin_invite' : 'guest_invite';
+      window.history.pushState({}, '', `/?${paramKey}=${encodeURIComponent(inviteToken)}`);
+      setInviteLanding({ mode: resolvedMode, token: inviteToken });
     } else {
       setCurrentView(target);
     }
@@ -137,8 +105,8 @@ export default function App() {
   const handleLogout = async () => {
     await weddingStorage.logout();
     setCurrentUser(null);
-    setGuestToken(undefined);
-    setGuestEventId(undefined);
+    setInviteLanding(null);
+    setIsGuestPreviewFromAdmin(false);
     if (window.location.search) {
       window.history.pushState({}, '', '/');
     }
@@ -146,35 +114,50 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleOpenWeddingWorkspace = (wId: string) => {
-    weddingStorage.setActiveWeddingId(wId);
-    setActiveWeddingId(wId);
-    setCurrentView('admin');
+  const handleJoinedViaInvite = (joinedWeddingId: string, assignedRole: UserRole) => {
+    window.history.replaceState({}, '', '/');
+    setInviteLanding(null);
+    weddingStorage.setActiveWeddingId(joinedWeddingId);
+    setActiveWeddingId(joinedWeddingId);
+    setIsGuestPreviewFromAdmin(false);
+    setCurrentView(assignedRole === 'guest' ? 'guest' : 'admin');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleOpenGuestPortal = (token?: string, eventId?: string, fromAdmin = true) => {
-    setGuestToken(token);
-    setGuestEventId(eventId);
-    setIsGuestPreviewFromAdmin(fromAdmin);
-    if (token || eventId) {
-      const params = new URLSearchParams();
-      if (token) params.set('invite', token);
-      if (eventId) params.set('event', eventId);
-      window.history.pushState({}, '', `/?${params.toString()}`);
+  const handleExitInviteLanding = () => {
+    if (window.location.search) {
+      window.history.replaceState({}, '', '/');
     }
+    setInviteLanding(null);
+    setCurrentView(currentUser ? 'couple' : 'entry');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenWeddingWorkspace = (wId: string) => {
+    const role = weddingStorage.getUserRoleForWedding(wId, currentUser);
+    weddingStorage.setActiveWeddingId(wId);
+    setActiveWeddingId(wId);
+    if (role === 'guest') {
+      setIsGuestPreviewFromAdmin(false);
+      setCurrentView('guest');
+    } else {
+      setCurrentView('admin');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenGuestDashboard = (wId: string, fromAdmin = false) => {
+    weddingStorage.setActiveWeddingId(wId);
+    setActiveWeddingId(wId);
+    setIsGuestPreviewFromAdmin(fromAdmin);
     setCurrentView('guest');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleOpenEventLink = (eventId: string) => {
-    handleOpenGuestPortal(undefined, eventId, false);
-  };
-
   const handleExitGuestView = () => {
-    window.history.pushState({}, '', '/');
-    setGuestToken(undefined);
-    setGuestEventId(undefined);
+    if (window.location.search) {
+      window.history.replaceState({}, '', '/');
+    }
     if (currentUser) {
       setCurrentView(isGuestPreviewFromAdmin ? 'admin' : 'couple');
     } else {
@@ -182,6 +165,21 @@ export default function App() {
     }
     setIsGuestPreviewFromAdmin(false);
   };
+
+  // Dedicated Public Invitation Landing Flow (?guest_invite= or ?admin_invite=)
+  if (inviteLanding) {
+    return (
+      <div className="min-h-screen bg-[#FAF8F3] text-[#282622] flex flex-col font-sans selection:bg-[#B69A69]/20 selection:text-[#282622]">
+        <InvitationLandingPage
+          token={inviteLanding.token}
+          inviteMode={inviteLanding.mode}
+          currentUser={currentUser}
+          onJoined={handleJoinedViaInvite}
+          onExit={handleExitInviteLanding}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#FAF8F3] text-[#282622] flex flex-col font-sans selection:bg-[#B69A69]/20 selection:text-[#282622]">
@@ -232,15 +230,15 @@ export default function App() {
               }}
               onExploreWorkspace={() => {
                 if (currentUser) {
-                  setCurrentView('admin');
+                  handleOpenWeddingWorkspace(activeWeddingId);
                 } else {
                   setIsAuthOpen(true);
                 }
               }}
               onOpenGuestPreview={() => {
-                const guests = activeWeddingId ? weddingStorage.getGuestParties(activeWeddingId) : [];
-                if (currentUser && guests.length > 0) {
-                  handleOpenGuestPortal(guests[0].invitationToken, undefined, true);
+                if (currentUser && activeWeddingId) {
+                  const role = weddingStorage.getUserRoleForWedding(activeWeddingId, currentUser);
+                  handleOpenGuestDashboard(activeWeddingId, role !== 'guest');
                 } else {
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }
@@ -254,10 +252,13 @@ export default function App() {
           <CoupleDashboard
             currentUser={currentUser}
             onOpenWedding={handleOpenWeddingWorkspace}
+            onOpenGuestDashboard={wId => handleOpenGuestDashboard(wId, false)}
             onCreateNewWedding={() => setIsCreateWeddingOpen(true)}
-            onOpenGuestPreview={token => handleOpenGuestPortal(token, undefined, true)}
+            onOpenGuestPreview={wId => handleOpenGuestDashboard(wId, true)}
             onLogout={handleLogout}
             onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
+            deletedBanner={deletedBanner}
+            onDismissDeletedBanner={() => setDeletedBanner(null)}
           />
         )}
 
@@ -271,17 +272,29 @@ export default function App() {
             }}
             onBackToDashboard={() => setCurrentView('couple')}
             onLogout={handleLogout}
-            onOpenGuestPortal={(token, eventId) => handleOpenGuestPortal(token, eventId, true)}
-            onOpenEventLink={handleOpenEventLink}
+            onOpenGuestPortal={() => handleOpenGuestDashboard(activeWeddingId, true)}
+            onPreviewGuestInviteLink={token => {
+              window.history.pushState(
+                {},
+                '',
+                `/?guest_invite=${encodeURIComponent(token)}`
+              );
+              setInviteLanding({ mode: 'guest', token });
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
+            onWeddingDeleted={title => {
+              setDeletedBanner(
+                `"${title}" and all associated guests, events, RSVPs, and announcements have been permanently deleted.`
+              );
+              setCurrentView('couple');
+            }}
           />
         )}
 
         {currentView === 'guest' && (
           <GuestPortal
             weddingId={activeWeddingId}
-            initialToken={guestToken}
-            initialEventId={guestEventId}
             isPreviewFromAdmin={isGuestPreviewFromAdmin}
             onExitGuestView={handleExitGuestView}
           />

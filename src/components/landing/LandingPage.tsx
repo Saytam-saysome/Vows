@@ -87,7 +87,7 @@ export function LandingPage({
                 Keep Every Guest Informed
               </h3>
               <p className="text-sm text-[#81796D] leading-relaxed">
-                Generate personalized invitation and event links for WhatsApp. Broadcast critical updates, weather advisories, venue gate changes, or shuttle timings straight to your guests' mobile portal.
+                Share one general invitation link on WhatsApp for effortless guest registration. Broadcast critical updates, weather advisories, venue gate changes, or shuttle timings straight to your guests&apos; mobile portal.
               </p>
             </div>
           </div>
@@ -236,9 +236,9 @@ export function LandingPage({
                     <p className="text-[11px] text-[#81796D] mt-0.5">Custom sections & maps</p>
                   </div>
                   <div className="p-4 bg-[#FAF8F3] rounded-xl border border-[#E8E1D5]">
-                    <span className="text-[10px] text-[#81796D] uppercase tracking-wider">Unique Invites</span>
-                    <p className="font-serif text-xl text-[#83977B] font-semibold mt-1">Event Links</p>
-                    <p className="text-[11px] text-[#81796D] mt-0.5">WhatsApp & token gated</p>
+                    <span className="text-[10px] text-[#81796D] uppercase tracking-wider">Streamlined Access</span>
+                    <p className="font-serif text-xl text-[#83977B] font-semibold mt-1">General Links</p>
+                    <p className="text-[11px] text-[#81796D] mt-0.5">Guest &amp; owner-only admin links</p>
                   </div>
                   <div className="p-4 bg-[#FAF8F3] rounded-xl border border-[#E8E1D5]">
                     <span className="text-[10px] text-[#81796D] uppercase tracking-wider">Food Precision</span>
@@ -273,15 +273,15 @@ export function LandingPage({
                 <div className="max-w-md mx-auto bg-[#FAF8F3] border border-[#E8E1D5] rounded-2xl p-6 shadow-sm space-y-4">
                   <div className="text-center space-y-1">
                     <span className="font-serif tracking-widest text-[#B69A69] text-xs uppercase">Welcome</span>
-                    <h5 className="font-serif text-xl font-normal text-[#282622]">Personalized Household Portal</h5>
-                    <p className="text-xs text-[#81796D]">View your invited functions, schedule details, and submit meal preferences</p>
+                    <h5 className="font-serif text-xl font-normal text-[#282622]">Personalized Guest Portal</h5>
+                    <p className="text-xs text-[#81796D]">View wedding functions, schedule details, and submit meal preferences</p>
                   </div>
                   <button
                     type="button"
                     onClick={onOpenGuestPreview}
                     className="w-full py-2.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium transition-colors"
                   >
-                    Enter Your Guest Invite Code
+                    Enter Your Wedding Invite Link
                   </button>
                 </div>
               </div>

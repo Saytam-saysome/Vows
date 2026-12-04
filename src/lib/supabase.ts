@@ -42,7 +42,8 @@ export async function signInWithEmail(email: string, password: string) {
 export async function signUpWithEmail(
   email: string,
   password: string,
-  metadata: { full_name: string; phone?: string }
+  metadata: { full_name: string; phone?: string },
+  emailRedirectTo?: string
 ) {
   if (!supabase) {
     return {
@@ -54,6 +55,7 @@ export async function signUpWithEmail(
     email: email.trim(),
     password,
     options: {
+      emailRedirectTo: emailRedirectTo || (typeof window !== 'undefined' ? window.location.href : undefined),
       data: {
         full_name: metadata.full_name.trim(),
         phone: metadata.phone?.trim() || undefined,

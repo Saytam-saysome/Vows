@@ -13,6 +13,7 @@ const PORT = Number(process.env.PORT) || 3000;
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const INVITE_TOKEN_SECRET = process.env.INVITE_TOKEN_SECRET || SUPABASE_SERVICE_ROLE_KEY || '';
 
 let supabaseAdminClient: SupabaseClient | null = null;
 
@@ -41,6 +42,8 @@ interface AuthedRequest extends Request {
   supabase?: SupabaseClient;
 }
 
+type WeddingRole = 'owner' | 'admin' | 'event_manager' | 'guest';
+
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function isUuid(val: unknown): val is string {
   return typeof val === 'string' && UUID_REGEX.test(val);
@@ -48,6 +51,49 @@ function isUuid(val: unknown): val is string {
 
 function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function generateSecureToken(): string {
+  return crypto.randomBytes(24).toString('base64url');
+}
+
+function getEncryptionKey(): Buffer | null {
+  if (!INVITE_TOKEN_SECRET) return null;
+  return crypto.createHash('sha256').update(`vows-invite-v2:${INVITE_TOKEN_SECRET}`).digest();
+}
+
+function encryptInviteToken(rawToken: string): string {
+  const key = getEncryptionKey();
+  if (!key) {
+    throw new Error('Server encryption secret is unavailable.');
+  }
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(rawToken, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `enc1.${iv.toString('hex')}.${tag.toString('hex')}.${encrypted.toString('hex')}`;
+}
+
+function decryptInviteToken(stored: string | null | undefined): string | null {
+  if (!stored) return null;
+  if (!stored.startsWith('enc1.')) {
+    return stored;
+  }
+  const key = getEncryptionKey();
+  if (!key) return null;
+  const parts = stored.split('.');
+  if (parts.length !== 4) return null;
+  try {
+    const iv = Buffer.from(parts[1], 'hex');
+    const tag = Buffer.from(parts[2], 'hex');
+    const ciphertext = Buffer.from(parts[3], 'hex');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAuthTag(tag);
+    const decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+    return decrypted.toString('utf8');
+  } catch {
+    return null;
+  }
 }
 
 function normalizeDigits(phone: string | null | undefined): string {
@@ -69,15 +115,44 @@ function defaultCoverForEventType(type: string): string {
   }
 }
 
-function generateInviteToken(prefix: string, name: string): string {
-  const cleanName =
-    name
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, '')
-      .slice(0, 8) || 'guest';
-  const rand = crypto.randomBytes(3).toString('hex');
-  return `${prefix}_${cleanName}_${rand}`;
+// --- Sliding-Window Rate Limiter ---
+function createRateLimiter(maxRequests: number, windowMs: number, keyPrefix: string) {
+  const hits = new Map<string, number[]>();
+
+  return (req: Request, res: Response, next: NextFunction) => {
+    const ip =
+      (req.headers['x-forwarded-for'] as string | undefined)?.split(',')[0]?.trim() ||
+      req.ip ||
+      'unknown';
+    const key = `${keyPrefix}:${ip}`;
+    const now = Date.now();
+    const windowStart = now - windowMs;
+    const timestamps = (hits.get(key) || []).filter(t => t > windowStart);
+
+    if (timestamps.length >= maxRequests) {
+      return res.status(429).json({
+        error: 'Too many requests. Please wait a moment and try again.',
+      });
+    }
+
+    timestamps.push(now);
+    hits.set(key, timestamps);
+
+    // Opportunistic cleanup to keep memory bounded
+    if (hits.size > 5000) {
+      for (const [k, ts] of hits.entries()) {
+        if (ts.every(t => t <= windowStart)) hits.delete(k);
+      }
+    }
+
+    next();
+  };
 }
+
+const publicInviteLookupLimiter = createRateLimiter(45, 60_000, 'pub_inv');
+const inviteJoinLimiter = createRateLimiter(15, 60_000, 'inv_join');
+const inviteManageLimiter = createRateLimiter(25, 60_000, 'inv_mgmt');
+const deleteWeddingLimiter = createRateLimiter(10, 60_000, 'del_wed');
 
 // --- DB Row -> App Model Mappers ---
 function mapProfile(row: any) {
@@ -116,7 +191,7 @@ function mapMember(row: any) {
     name: row.name,
     email: row.email || undefined,
     phone: row.phone || '',
-    role: row.role,
+    role: row.role as WeddingRole,
     side: row.side || 'joint',
     status: row.status || 'active',
     invitedAt: row.invited_at,
@@ -177,6 +252,7 @@ function mapGuestParty(row: any, accessRows: any[]) {
   return {
     id: row.id,
     weddingId: row.wedding_id,
+    userId: row.user_id || undefined,
     primaryName: row.primary_name,
     phone: row.phone,
     maxAttendees: Number(row.max_attendees ?? 1),
@@ -209,17 +285,17 @@ function mapRsvp(row: any, attendeeRows: any[]) {
   };
 }
 
-function mapAdminInvitation(row: any) {
+function mapGeneralInvitation(row: any, rawTokenOverride?: string) {
+  const rawToken = rawTokenOverride ?? decryptInviteToken(row.token);
+  const expired = Boolean(row.expires_at && new Date(row.expires_at).getTime() < Date.now());
+  const revoked = Boolean(row.revoked_at || row.status === 'revoked');
   return {
     id: row.id,
     weddingId: row.wedding_id,
-    inviteeName: row.invitee_name || 'Invited Administrator',
-    phone: row.phone || '',
-    role: row.role || 'admin',
-    side: row.side || 'joint',
-    token: row.token || '',
-    status: row.revoked_at ? 'revoked' : row.status || 'pending',
-    expiresAt: row.expires_at || new Date(Date.now() + 14 * 86400000).toISOString(),
+    inviteType: row.invite_type === 'admin' ? 'admin' : 'guest',
+    token: rawToken || '',
+    status: revoked ? 'revoked' : expired ? 'expired' : 'active',
+    expiresAt: row.expires_at || undefined,
     createdAt: row.created_at,
   };
 }
@@ -281,7 +357,7 @@ async function ensureUserProfile(
   const fullName =
     overrides?.fullName?.trim() ||
     (typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim()) ||
-    (user.email ? user.email.split('@')[0] : 'Wedding Planner');
+    (user.email ? user.email.split('@')[0] : 'Wedding Guest');
 
   const rawPhone =
     overrides?.phone?.trim() ||
@@ -308,12 +384,15 @@ async function ensureUserProfile(
     }
     if (Object.keys(updates).length > 0) {
       updates.updated_at = new Date().toISOString();
-      const { data: updated } = await sb
+      const { data: updated, error: updErr } = await sb
         .from('profiles')
         .update(updates)
         .eq('id', user.id)
         .select('*')
         .single();
+      if (updErr) {
+        throw new Error(`Failed to update profile: ${updErr.message}`);
+      }
       return updated || existing;
     }
     return existing;
@@ -328,7 +407,6 @@ async function ensureUserProfile(
 
   let res = await sb.from('profiles').insert(insertPayload).select('*').single();
 
-  // Fallback if user has not yet applied migration_email_auth_rls.sql (e.g. missing email col or phone NOT NULL)
   if (res.error) {
     const code = res.error.code;
     if (code === '42703' || code === '23502' || res.error.message?.includes('email')) {
@@ -347,8 +425,19 @@ async function ensureUserProfile(
   return res.data;
 }
 
-async function assertWeddingAdmin(sb: SupabaseClient, weddingId: string, user: User): Promise<boolean> {
-  if (!isUuid(weddingId)) return false;
+const ROLE_PRIORITY: Record<WeddingRole, number> = {
+  owner: 4,
+  admin: 3,
+  event_manager: 2,
+  guest: 1,
+};
+
+async function getWeddingUserRole(
+  sb: SupabaseClient,
+  weddingId: string,
+  user: User
+): Promise<WeddingRole | null> {
+  if (!isUuid(weddingId)) return null;
 
   const { data: wedding } = await sb
     .from('weddings')
@@ -356,22 +445,43 @@ async function assertWeddingAdmin(sb: SupabaseClient, weddingId: string, user: U
     .eq('id', weddingId)
     .maybeSingle();
 
-  if (!wedding) return false;
-  if (wedding.created_by === user.id) return true;
+  if (!wedding) return null;
+  if (wedding.created_by === user.id) return 'owner';
 
   const { data: members } = await sb
     .from('wedding_members')
-    .select('id, user_id, email, phone, status')
+    .select('id, user_id, email, role, status')
     .eq('wedding_id', weddingId)
     .eq('status', 'active');
 
-  if (!members || members.length === 0) return false;
+  if (!members || members.length === 0) return null;
 
-  return members.some(
-    m =>
+  let highest: WeddingRole | null = null;
+  for (const m of members) {
+    const matchesUser =
       m.user_id === user.id ||
-      (user.email && m.email && m.email.toLowerCase() === user.email.toLowerCase())
-  );
+      (Boolean(user.email && m.email) && m.email.toLowerCase() === user.email!.toLowerCase());
+    if (!matchesUser) continue;
+    const role = (m.role || 'guest') as WeddingRole;
+    if (!highest || (ROLE_PRIORITY[role] || 0) > (ROLE_PRIORITY[highest] || 0)) {
+      highest = role;
+    }
+  }
+  return highest;
+}
+
+async function assertWeddingOwner(sb: SupabaseClient, weddingId: string, user: User): Promise<boolean> {
+  return (await getWeddingUserRole(sb, weddingId, user)) === 'owner';
+}
+
+async function assertWeddingAdmin(sb: SupabaseClient, weddingId: string, user: User): Promise<boolean> {
+  const role = await getWeddingUserRole(sb, weddingId, user);
+  return role === 'owner' || role === 'admin';
+}
+
+async function assertWeddingStaff(sb: SupabaseClient, weddingId: string, user: User): Promise<boolean> {
+  const role = await getWeddingUserRole(sb, weddingId, user);
+  return role === 'owner' || role === 'admin' || role === 'event_manager';
 }
 
 async function writeActivityLog(
@@ -392,11 +502,107 @@ async function writeActivityLog(
   }
 }
 
+async function grantPublishedEventAccessToGuests(
+  sb: SupabaseClient,
+  weddingId: string,
+  eventId: string
+) {
+  const { data: selfRegisteredParties } = await sb
+    .from('guest_parties')
+    .select('id')
+    .eq('wedding_id', weddingId)
+    .not('user_id', 'is', null);
+
+  if (!selfRegisteredParties || selfRegisteredParties.length === 0) return;
+
+  await sb
+    .from('event_guest_access')
+    .upsert(
+      selfRegisteredParties.map(gp => ({
+        guest_party_id: gp.id,
+        event_id: eventId,
+      })),
+      { onConflict: 'guest_party_id,event_id' }
+    );
+}
+
+// Parse Supabase Storage object URLs like .../storage/v1/object/public/<bucket>/<path>
+function extractStorageObjectRef(url: string | null | undefined): { bucket: string; path: string } | null {
+  if (!url || typeof url !== 'string') return null;
+  const match = url.match(/\/storage\/v1\/object\/(?:public|sign|authenticated)\/([^/]+)\/([^?#]+)/i);
+  if (!match) return null;
+  return {
+    bucket: decodeURIComponent(match[1]),
+    path: decodeURIComponent(match[2]),
+  };
+}
+
+async function cleanupWeddingStorage(sb: SupabaseClient, weddingId: string): Promise<number> {
+  const [{ data: weddingRow }, { data: eventRows }] = await Promise.all([
+    sb.from('weddings').select('cover_image').eq('id', weddingId).maybeSingle(),
+    sb.from('events').select('id, cover_image').eq('wedding_id', weddingId),
+  ]);
+
+  const eventIds = (eventRows || []).map(e => e.id);
+  const { data: sectionRows } =
+    eventIds.length > 0
+      ? await sb.from('event_sections').select('media_url').in('event_id', eventIds)
+      : { data: [] as any[] };
+
+  const filesByBucket = new Map<string, Set<string>>();
+  const addRef = (url: string | null | undefined) => {
+    const ref = extractStorageObjectRef(url);
+    if (!ref) return;
+    if (!filesByBucket.has(ref.bucket)) filesByBucket.set(ref.bucket, new Set());
+    filesByBucket.get(ref.bucket)!.add(ref.path);
+  };
+
+  addRef(weddingRow?.cover_image);
+  (eventRows || []).forEach(e => addRef(e.cover_image));
+  (sectionRows || []).forEach(s => addRef(s.media_url));
+
+  // Check Supabase Storage buckets for any objects under `<weddingId>/` prefix
+  const { data: buckets, error: listBucketsErr } = await sb.storage.listBuckets();
+  if (listBucketsErr && filesByBucket.size > 0) {
+    throw new Error(`Storage bucket inspection failed: ${listBucketsErr.message}`);
+  }
+
+  for (const bucket of buckets || []) {
+    const { data: listed, error: listErr } = await sb.storage
+      .from(bucket.name)
+      .list(weddingId, { limit: 1000 });
+    if (listErr) {
+      throw new Error(`Failed listing files in storage bucket "${bucket.name}": ${listErr.message}`);
+    }
+    if (listed && listed.length > 0) {
+      if (!filesByBucket.has(bucket.name)) filesByBucket.set(bucket.name, new Set());
+      for (const item of listed) {
+        if (item.name && item.id) {
+          filesByBucket.get(bucket.name)!.add(`${weddingId}/${item.name}`);
+        }
+      }
+    }
+  }
+
+  let deletedCount = 0;
+  for (const [bucket, pathSet] of filesByBucket.entries()) {
+    const paths = Array.from(pathSet);
+    if (paths.length === 0) continue;
+    const { error: removeErr } = await sb.storage.from(bucket).remove(paths);
+    if (removeErr) {
+      throw new Error(`Failed deleting storage files in "${bucket}": ${removeErr.message}`);
+    }
+    deletedCount += paths.length;
+  }
+
+  return deletedCount;
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '5mb' }));
 
-  // 1. Health Check (non-fatal if DB keys aren't set in preview yet)
+  // 1. Health Check
   app.get('/api/health', async (_req, res) => {
     const sb = getSupabaseAdmin();
     if (!sb) {
@@ -420,7 +626,7 @@ async function startServer() {
     });
   });
 
-  // 2. Sync Profile (called right after email signup/login)
+  // 2. Sync Profile
   app.post('/api/profile/sync', requireAuth, async (req: AuthedRequest, res) => {
     try {
       const profile = await ensureUserProfile(req.supabase!, req.authUser!, {
@@ -433,28 +639,31 @@ async function startServer() {
     }
   });
 
-  // 3. Authenticated Workspace State Hydration (Strictly user's authorized weddings)
+  // 3. Role-Scoped Authenticated State Hydration
   app.get('/api/state', requireAuth, async (req: AuthedRequest, res) => {
     try {
       const sb = req.supabase!;
       const user = req.authUser!;
       const profileRow = await ensureUserProfile(sb, user);
 
-      // Link any pending/invited wedding_members by matching phone or email to this user's id
-      const profilePhoneDigits = normalizeDigits(profileRow.phone).slice(-8);
-      if (user.email || profilePhoneDigits.length >= 8) {
+      // Safely link unlinked staff invitations by verified email if user doesn't already belong to that wedding
+      if (user.email) {
         const { data: unlinkedMembers } = await sb
           .from('wedding_members')
-          .select('id, phone, email, user_id')
-          .is('user_id', null);
+          .select('id, wedding_id, email, user_id')
+          .is('user_id', null)
+          .ilike('email', user.email);
 
         if (unlinkedMembers && unlinkedMembers.length > 0) {
           for (const m of unlinkedMembers) {
-            const mDigits = normalizeDigits(m.phone).slice(-8);
-            const phoneMatches = profilePhoneDigits.length >= 8 && mDigits === profilePhoneDigits;
-            const emailMatches =
-              Boolean(user.email && m.email && m.email.toLowerCase() === user.email.toLowerCase());
-            if (phoneMatches || emailMatches) {
+            const { data: alreadyLinked } = await sb
+              .from('wedding_members')
+              .select('id')
+              .eq('wedding_id', m.wedding_id)
+              .eq('user_id', user.id)
+              .maybeSingle();
+
+            if (!alreadyLinked) {
               await sb
                 .from('wedding_members')
                 .update({ user_id: user.id, status: 'active', joined_at: new Date().toISOString() })
@@ -464,24 +673,32 @@ async function startServer() {
         }
       }
 
-      // Find weddings created by user OR where user is an active member
       const [{ data: ownedWeddings, error: ownedErr }, { data: memberRows, error: memErr }] =
         await Promise.all([
           sb.from('weddings').select('*').eq('created_by', user.id),
-          sb.from('wedding_members').select('wedding_id').eq('user_id', user.id).eq('status', 'active'),
+          sb.from('wedding_members').select('*').eq('user_id', user.id).eq('status', 'active'),
         ]);
 
       if (ownedErr) throw ownedErr;
       if (memErr) throw memErr;
 
-      const weddingIdSet = new Set<string>();
-      (ownedWeddings || []).forEach(w => weddingIdSet.add(w.id));
-      (memberRows || []).forEach(m => weddingIdSet.add(m.wedding_id));
+      const userRolesByWedding: Record<string, WeddingRole> = {};
+      for (const m of memberRows || []) {
+        const r = (m.role || 'guest') as WeddingRole;
+        const prev = userRolesByWedding[m.wedding_id];
+        if (!prev || (ROLE_PRIORITY[r] || 0) > (ROLE_PRIORITY[prev] || 0)) {
+          userRolesByWedding[m.wedding_id] = r;
+        }
+      }
+      for (const w of ownedWeddings || []) {
+        userRolesByWedding[w.id] = 'owner';
+      }
 
-      const weddingIds = Array.from(weddingIdSet);
+      const weddingIds = Object.keys(userRolesByWedding);
       if (weddingIds.length === 0) {
         return res.json({
           profile: mapProfile(profileRow),
+          userRolesByWedding: {},
           weddings: [],
           members: [],
           events: [],
@@ -489,73 +706,211 @@ async function startServer() {
           announcements: [],
           guestParties: [],
           rsvps: [],
-          adminInvitations: [],
+          generalGuestInvitations: [],
+          generalAdminInvitations: [],
           activityLogs: [],
         });
       }
 
-      const [
-        { data: weddingsRows, error: wErr },
-        { data: allMembersRows, error: mErr },
-        { data: eventsRows, error: eErr },
-        { data: announcementsRows, error: aErr },
-        { data: guestPartiesRows, error: gErr },
-        { data: invitationsRows, error: invErr },
-        { data: logsRows, error: lErr },
-      ] = await Promise.all([
-        sb.from('weddings').select('*').in('id', weddingIds).order('created_at', { ascending: false }),
-        sb.from('wedding_members').select('*').in('wedding_id', weddingIds),
-        sb.from('events').select('*').in('wedding_id', weddingIds).order('sort_order', { ascending: true }),
-        sb.from('announcements').select('*').in('wedding_id', weddingIds).order('created_at', { ascending: false }),
-        sb.from('guest_parties').select('*').in('wedding_id', weddingIds).order('created_at', { ascending: true }),
-        sb.from('guest_invitations').select('*').in('wedding_id', weddingIds).order('created_at', { ascending: false }),
-        sb.from('activity_logs').select('*').in('wedding_id', weddingIds).order('created_at', { ascending: false }).limit(100),
-      ]);
+      const staffWeddingIds = weddingIds.filter(id => {
+        const r = userRolesByWedding[id];
+        return r === 'owner' || r === 'admin' || r === 'event_manager';
+      });
+      const adminWeddingIds = weddingIds.filter(id => {
+        const r = userRolesByWedding[id];
+        return r === 'owner' || r === 'admin';
+      });
+      const ownerWeddingIds = weddingIds.filter(id => userRolesByWedding[id] === 'owner');
+      const guestWeddingIds = weddingIds.filter(id => userRolesByWedding[id] === 'guest');
 
+      const { data: weddingsRows, error: wErr } = await sb
+        .from('weddings')
+        .select('*')
+        .in('id', weddingIds)
+        .order('created_at', { ascending: false });
       if (wErr) throw wErr;
-      if (mErr) throw mErr;
-      if (eErr) throw eErr;
-      if (aErr) throw aErr;
-      if (gErr) throw gErr;
-      if (invErr) throw invErr;
-      if (lErr) throw lErr;
 
-      const eventIds = (eventsRows || []).map(e => e.id);
-      const guestPartyIds = (guestPartiesRows || []).map(g => g.id);
+      // Staff queries (for weddings where user is owner / admin / event_manager)
+      let staffMembers: any[] = [];
+      let staffEvents: any[] = [];
+      let staffSections: any[] = [];
+      let staffAnnouncements: any[] = [];
+      let staffGuestParties: any[] = [];
+      let staffAccessRows: any[] = [];
+      let staffRsvps: any[] = [];
+      let staffAttendeeRows: any[] = [];
+      let staffLogs: any[] = [];
+      let activeGeneralInvites: any[] = [];
 
-      const [{ data: sectionsRows }, { data: accessRows }, { data: rsvpsRows }] = await Promise.all([
-        eventIds.length > 0
-          ? sb.from('event_sections').select('*').in('event_id', eventIds).order('sort_order', { ascending: true })
-          : Promise.resolve({ data: [] as any[] }),
-        guestPartyIds.length > 0
-          ? sb.from('event_guest_access').select('*').in('guest_party_id', guestPartyIds)
-          : Promise.resolve({ data: [] as any[] }),
-        guestPartyIds.length > 0
-          ? sb.from('event_rsvps').select('*').in('guest_party_id', guestPartyIds)
-          : Promise.resolve({ data: [] as any[] }),
-      ]);
+      if (staffWeddingIds.length > 0) {
+        const [
+          { data: mRows, error: mErr },
+          { data: eRows, error: eErr },
+          { data: aRows, error: aErr },
+          { data: gRows, error: gErr },
+          { data: lRows, error: lErr },
+          { data: invRows, error: invErr },
+        ] = await Promise.all([
+          sb.from('wedding_members').select('*').in('wedding_id', staffWeddingIds),
+          sb.from('events').select('*').in('wedding_id', staffWeddingIds).order('sort_order', { ascending: true }),
+          sb.from('announcements').select('*').in('wedding_id', staffWeddingIds).order('created_at', { ascending: false }),
+          sb.from('guest_parties').select('*').in('wedding_id', staffWeddingIds).order('created_at', { ascending: true }),
+          sb.from('activity_logs').select('*').in('wedding_id', staffWeddingIds).order('created_at', { ascending: false }).limit(100),
+          adminWeddingIds.length > 0
+            ? sb
+                .from('guest_invitations')
+                .select('*')
+                .in('wedding_id', adminWeddingIds)
+                .is('guest_party_id', null)
+                .is('revoked_at', null)
+                .neq('status', 'revoked')
+                .order('created_at', { ascending: false })
+            : Promise.resolve({ data: [] as any[], error: null }),
+        ]);
 
-      const rsvpIds = (rsvpsRows || []).map(r => r.id);
-      const { data: attendeeRows } =
-        rsvpIds.length > 0
-          ? await sb.from('rsvp_attendees').select('*').in('rsvp_id', rsvpIds)
-          : { data: [] as any[] };
+        if (mErr) throw mErr;
+        if (eErr) throw eErr;
+        if (aErr) throw aErr;
+        if (gErr) throw gErr;
+        if (lErr) throw lErr;
+        if (invErr) throw invErr;
 
-      const adminInvitationRows = (invitationsRows || []).filter(
-        inv => inv.invite_type === 'admin' || (!inv.guest_party_id && inv.invitee_name)
-      );
+        staffMembers = mRows || [];
+        staffEvents = eRows || [];
+        staffAnnouncements = aRows || [];
+        staffGuestParties = gRows || [];
+        staffLogs = lRows || [];
+        activeGeneralInvites = invRows || [];
+
+        const staffEventIds = staffEvents.map(e => e.id);
+        const staffGuestPartyIds = staffGuestParties.map(g => g.id);
+
+        const [{ data: secRows }, { data: accRows }, { data: rsvpRows }] = await Promise.all([
+          staffEventIds.length > 0
+            ? sb.from('event_sections').select('*').in('event_id', staffEventIds).order('sort_order', { ascending: true })
+            : Promise.resolve({ data: [] as any[] }),
+          staffGuestPartyIds.length > 0
+            ? sb.from('event_guest_access').select('*').in('guest_party_id', staffGuestPartyIds)
+            : Promise.resolve({ data: [] as any[] }),
+          staffGuestPartyIds.length > 0
+            ? sb.from('event_rsvps').select('*').in('guest_party_id', staffGuestPartyIds)
+            : Promise.resolve({ data: [] as any[] }),
+        ]);
+
+        staffSections = secRows || [];
+        staffAccessRows = accRows || [];
+        staffRsvps = rsvpRows || [];
+
+        const staffRsvpIds = staffRsvps.map(r => r.id);
+        if (staffRsvpIds.length > 0) {
+          const { data: attRows } = await sb.from('rsvp_attendees').select('*').in('rsvp_id', staffRsvpIds);
+          staffAttendeeRows = attRows || [];
+        }
+      }
+
+      // Guest-scoped queries (STRICTLY isolated to this user's own guest_party, permitted events & RSVPs)
+      let guestOwnMembers: any[] = [];
+      let guestOwnParties: any[] = [];
+      let guestAccessRows: any[] = [];
+      let guestEvents: any[] = [];
+      let guestSections: any[] = [];
+      let guestAnnouncements: any[] = [];
+      let guestRsvps: any[] = [];
+      let guestAttendeeRows: any[] = [];
+
+      if (guestWeddingIds.length > 0) {
+        guestOwnMembers = (memberRows || []).filter(m => guestWeddingIds.includes(m.wedding_id));
+
+        const { data: ownGpRows, error: gpErr } = await sb
+          .from('guest_parties')
+          .select('*')
+          .in('wedding_id', guestWeddingIds)
+          .eq('user_id', user.id);
+
+        if (gpErr) throw gpErr;
+        guestOwnParties = ownGpRows || [];
+        const ownGpIds = guestOwnParties.map(gp => gp.id);
+
+        const [{ data: gAccRows }, { data: gPubEvents }, { data: gPubAnn }, { data: gRsvpRows }] =
+          await Promise.all([
+            ownGpIds.length > 0
+              ? sb.from('event_guest_access').select('*').in('guest_party_id', ownGpIds)
+              : Promise.resolve({ data: [] as any[] }),
+            sb
+              .from('events')
+              .select('*')
+              .in('wedding_id', guestWeddingIds)
+              .eq('is_published', true)
+              .order('sort_order', { ascending: true }),
+            sb
+              .from('announcements')
+              .select('*')
+              .in('wedding_id', guestWeddingIds)
+              .eq('is_published', true)
+              .order('created_at', { ascending: false }),
+            ownGpIds.length > 0
+              ? sb.from('event_rsvps').select('*').in('guest_party_id', ownGpIds)
+              : Promise.resolve({ data: [] as any[] }),
+          ]);
+
+        guestAccessRows = gAccRows || [];
+        const permittedEventIdSet = new Set(guestAccessRows.map(a => a.event_id));
+        guestEvents = (gPubEvents || []).filter(e => permittedEventIdSet.has(e.id));
+
+        const permittedEventIds = guestEvents.map(e => e.id);
+        guestAnnouncements = (gPubAnn || []).filter(
+          a => a.event_id === null || permittedEventIdSet.has(a.event_id)
+        );
+        guestRsvps = gRsvpRows || [];
+
+        const gRsvpIds = guestRsvps.map(r => r.id);
+        const [{ data: gSecRows }, { data: gAttRows }] = await Promise.all([
+          permittedEventIds.length > 0
+            ? sb.from('event_sections').select('*').in('event_id', permittedEventIds).order('sort_order', { ascending: true })
+            : Promise.resolve({ data: [] as any[] }),
+          gRsvpIds.length > 0
+            ? sb.from('rsvp_attendees').select('*').in('rsvp_id', gRsvpIds)
+            : Promise.resolve({ data: [] as any[] }),
+        ]);
+
+        guestSections = gSecRows || [];
+        guestAttendeeRows = gAttRows || [];
+      }
+
+      // Filter general invitations strictly by role
+      const generalGuestInvitations = activeGeneralInvites
+        .filter(inv => inv.invite_type === 'guest' && adminWeddingIds.includes(inv.wedding_id))
+        .map(inv => mapGeneralInvitation(inv))
+        .filter(inv => inv.token && inv.status === 'active');
+
+      // General Admin Invitation Links are STRICTLY visible ONLY to Wedding Owners!
+      const generalAdminInvitations = activeGeneralInvites
+        .filter(inv => inv.invite_type === 'admin' && ownerWeddingIds.includes(inv.wedding_id))
+        .map(inv => mapGeneralInvitation(inv))
+        .filter(inv => inv.token && inv.status === 'active');
+
+      const combinedAccess = [...staffAccessRows, ...guestAccessRows];
+      const combinedAttendees = [...staffAttendeeRows, ...guestAttendeeRows];
 
       res.json({
         profile: mapProfile(profileRow),
+        userRolesByWedding,
         weddings: (weddingsRows || []).map(mapWedding),
-        members: (allMembersRows || []).map(mapMember),
-        events: (eventsRows || []).map(mapEvent),
-        sections: (sectionsRows || []).map(mapSection),
-        announcements: (announcementsRows || []).map(mapAnnouncement),
-        guestParties: (guestPartiesRows || []).map(gp => mapGuestParty(gp, accessRows || [])),
-        rsvps: (rsvpsRows || []).map(r => mapRsvp(r, attendeeRows || [])),
-        adminInvitations: adminInvitationRows.map(mapAdminInvitation),
-        activityLogs: (logsRows || []).map(mapActivityLog),
+        members: [...staffMembers, ...guestOwnMembers].map(mapMember),
+        events: [...staffEvents, ...guestEvents].map(mapEvent),
+        sections: [...staffSections, ...guestSections].map(mapSection),
+        announcements: [...staffAnnouncements, ...guestAnnouncements].map(mapAnnouncement),
+        guestParties: [
+          ...staffGuestParties.map(gp => mapGuestParty(gp, combinedAccess)),
+          ...guestOwnParties.map(gp => ({
+            ...mapGuestParty(gp, combinedAccess),
+            notes: undefined,
+          })),
+        ],
+        rsvps: [...staffRsvps, ...guestRsvps].map(r => mapRsvp(r, combinedAttendees)),
+        generalGuestInvitations,
+        generalAdminInvitations,
+        activityLogs: staffLogs.map(mapActivityLog),
       });
     } catch (err: any) {
       console.error('GET /api/state failed:', err);
@@ -563,7 +918,6 @@ async function startServer() {
     }
   });
 
-  // Preserve /api/state PUT safely (rejects raw unauthenticated bulk overwrites)
   app.put('/api/state', requireAuth, async (_req, res) => {
     res.json({ ok: true });
   });
@@ -602,7 +956,6 @@ async function startServer() {
 
       if (wErr) throw wErr;
 
-      // Owner record in wedding_members
       const memberPayload: Record<string, any> = {
         wedding_id: weddingRow.id,
         user_id: user.id,
@@ -621,7 +974,6 @@ async function startServer() {
       }
       if (memRes.error) throw memRes.error;
 
-      // Optional initial events
       const createdEvents: any[] = [];
       if (Array.isArray(events) && events.length > 0) {
         const eventsPayload = events.map((evt: any, idx: number) => ({
@@ -668,7 +1020,7 @@ async function startServer() {
       const sb = req.supabase!;
       const weddingId = String(req.params.id);
       if (!(await assertWeddingAdmin(sb, weddingId, req.authUser!))) {
-        return res.status(403).json({ error: 'Not authorized to update this wedding.' });
+        return res.status(403).json({ error: 'Only wedding owners and admins can update wedding settings.' });
       }
 
       const updates: Record<string, any> = { updated_at: new Date().toISOString() };
@@ -699,12 +1051,85 @@ async function startServer() {
     }
   });
 
-  // 6. Wedding Members CRUD
+  // 6. Delete Wedding (Owner-only, Storage cleanup + Atomic Transactional Cascade)
+  app.delete('/api/weddings/:id', deleteWeddingLimiter, requireAuth, async (req: AuthedRequest, res) => {
+    try {
+      const sb = req.supabase!;
+      const user = req.authUser!;
+      const weddingId = String(req.params.id);
+      if (!isUuid(weddingId)) {
+        return res.status(400).json({ error: 'Invalid wedding identifier.' });
+      }
+
+      const { data: weddingRow } = await sb
+        .from('weddings')
+        .select('id, created_by')
+        .eq('id', weddingId)
+        .maybeSingle();
+
+      if (!weddingRow) {
+        return res.status(404).json({ error: 'Wedding not found.' });
+      }
+
+      const isOwner = await assertWeddingOwner(sb, weddingId, user);
+      if (!isOwner) {
+        return res.status(403).json({ error: 'Only the wedding owner can delete this wedding.' });
+      }
+
+      // Step 1: Clean up any wedding files stored in Supabase Storage before deleting DB rows
+      let deletedStorageFilesCount = 0;
+      try {
+        deletedStorageFilesCount = await cleanupWeddingStorage(sb, weddingId);
+      } catch (storageErr: any) {
+        console.error('Wedding storage cleanup failed:', storageErr);
+        return res.status(500).json({
+          error:
+            storageErr?.message ||
+            'Failed to delete wedding storage files. Database records were left untouched.',
+        });
+      }
+
+      // Step 2: Execute atomic transactional cascade delete RPC
+      const { error: rpcErr } = await sb.rpc('delete_wedding_cascade', {
+        p_wedding_id: weddingId,
+        p_actor_user_id: user.id,
+      });
+
+      if (rpcErr) {
+        if (rpcErr.code === 'P0002') {
+          return res.status(404).json({ error: 'Wedding not found.' });
+        }
+        if (rpcErr.code === '42501') {
+          return res.status(403).json({ error: 'Only the wedding owner can delete this wedding.' });
+        }
+        if (rpcErr.code === 'PGRST202' || rpcErr.message?.includes('delete_wedding_cascade')) {
+          return res.status(500).json({
+            error:
+              'Database delete function missing. Please run /supabase/migration_v2_invitations_and_delete.sql in your Supabase SQL Editor.',
+          });
+        }
+        throw rpcErr;
+      }
+
+      res.json({
+        ok: true,
+        deletedWeddingId: weddingId,
+        deletedStorageFilesCount,
+      });
+    } catch (err: any) {
+      console.error('DELETE /api/weddings/:id failed:', err);
+      res.status(500).json({ error: err?.message || 'Failed to delete wedding.' });
+    }
+  });
+
+  // 7. Wedding Members CRUD (Role-Protected)
   app.post('/api/weddings/:id/members', requireAuth, async (req: AuthedRequest, res) => {
     try {
       const sb = req.supabase!;
+      const user = req.authUser!;
       const weddingId = String(req.params.id);
-      if (!(await assertWeddingAdmin(sb, weddingId, req.authUser!))) {
+      const actorRole = await getWeddingUserRole(sb, weddingId, user);
+      if (actorRole !== 'owner' && actorRole !== 'admin') {
         return res.status(403).json({ error: 'Not authorized to manage members for this wedding.' });
       }
 
@@ -713,7 +1138,14 @@ async function startServer() {
         return res.status(400).json({ error: 'Member name and mobile number or email are required.' });
       }
 
-      // Check if a matching profile already exists
+      const requestedRole = (role || 'admin') as WeddingRole;
+      if (!['owner', 'admin', 'event_manager'].includes(requestedRole)) {
+        return res.status(400).json({ error: 'Invalid team role.' });
+      }
+      if (requestedRole === 'owner' && actorRole !== 'owner') {
+        return res.status(403).json({ error: 'Only wedding owners can add another owner.' });
+      }
+
       let matchedUserId: string | null = null;
       if (email?.trim()) {
         const { data: profByEmail } = await sb
@@ -732,13 +1164,25 @@ async function startServer() {
         if (profByPhone) matchedUserId = profByPhone.id;
       }
 
+      if (matchedUserId) {
+        const { data: dupCheck } = await sb
+          .from('wedding_members')
+          .select('id')
+          .eq('wedding_id', weddingId)
+          .eq('user_id', matchedUserId)
+          .maybeSingle();
+        if (dupCheck) {
+          return res.status(409).json({ error: 'This user is already a member of this wedding.' });
+        }
+      }
+
       const payload: Record<string, any> = {
         wedding_id: weddingId,
         user_id: matchedUserId,
         name: name.trim(),
         phone: (phone || '').trim(),
         email: email?.trim() || null,
-        role: role || 'admin',
+        role: requestedRole,
         side: side || 'joint',
         status: 'active',
         joined_at: matchedUserId ? new Date().toISOString() : null,
@@ -751,8 +1195,8 @@ async function startServer() {
       }
       if (result.error) throw result.error;
 
-      const prof = await ensureUserProfile(sb, req.authUser!);
-      await writeActivityLog(sb, weddingId, prof.full_name, 'Added Admin', `Added ${name.trim()} as ${role || 'admin'}`);
+      const prof = await ensureUserProfile(sb, user);
+      await writeActivityLog(sb, weddingId, prof.full_name, 'Added Admin', `Added ${name.trim()} as ${requestedRole}`);
 
       res.status(201).json({ member: mapMember(result.data) });
     } catch (err: any) {
@@ -763,17 +1207,32 @@ async function startServer() {
   app.patch('/api/members/:id', requireAuth, async (req: AuthedRequest, res) => {
     try {
       const sb = req.supabase!;
+      const user = req.authUser!;
       const memberId = String(req.params.id);
       if (!isUuid(memberId)) return res.status(400).json({ error: 'Invalid member id' });
 
-      const { data: existing } = await sb.from('wedding_members').select('wedding_id').eq('id', memberId).maybeSingle();
+      const { data: existing } = await sb.from('wedding_members').select('*').eq('id', memberId).maybeSingle();
       if (!existing) return res.status(404).json({ error: 'Member not found' });
-      if (!(await assertWeddingAdmin(sb, existing.wedding_id, req.authUser!))) {
+
+      const actorRole = await getWeddingUserRole(sb, existing.wedding_id, user);
+      if (actorRole !== 'owner' && actorRole !== 'admin') {
         return res.status(403).json({ error: 'Not authorized' });
+      }
+      if (existing.role === 'owner' && actorRole !== 'owner') {
+        return res.status(403).json({ error: 'Only a wedding owner can modify an owner.' });
       }
 
       const updates: Record<string, any> = {};
-      if (req.body?.role) updates.role = req.body.role;
+      if (req.body?.role) {
+        const nextRole = req.body.role as WeddingRole;
+        if (!['owner', 'admin', 'event_manager', 'guest'].includes(nextRole)) {
+          return res.status(400).json({ error: 'Invalid role.' });
+        }
+        if (nextRole === 'owner' && actorRole !== 'owner') {
+          return res.status(403).json({ error: 'Only a wedding owner can promote someone to owner.' });
+        }
+        updates.role = nextRole;
+      }
       if (req.body?.status) updates.status = req.body.status;
 
       const { data, error } = await sb.from('wedding_members').update(updates).eq('id', memberId).select('*').single();
@@ -787,13 +1246,19 @@ async function startServer() {
   app.delete('/api/members/:id', requireAuth, async (req: AuthedRequest, res) => {
     try {
       const sb = req.supabase!;
+      const user = req.authUser!;
       const memberId = String(req.params.id);
       if (!isUuid(memberId)) return res.status(400).json({ error: 'Invalid member id' });
 
-      const { data: existing } = await sb.from('wedding_members').select('wedding_id').eq('id', memberId).maybeSingle();
+      const { data: existing } = await sb.from('wedding_members').select('*').eq('id', memberId).maybeSingle();
       if (!existing) return res.status(404).json({ error: 'Member not found' });
-      if (!(await assertWeddingAdmin(sb, existing.wedding_id, req.authUser!))) {
+
+      const actorRole = await getWeddingUserRole(sb, existing.wedding_id, user);
+      if (actorRole !== 'owner' && actorRole !== 'admin') {
         return res.status(403).json({ error: 'Not authorized' });
+      }
+      if (existing.role === 'owner') {
+        return res.status(403).json({ error: 'Wedding owners cannot be removed from the team.' });
       }
 
       const { error } = await sb.from('wedding_members').delete().eq('id', memberId);
@@ -804,12 +1269,12 @@ async function startServer() {
     }
   });
 
-  // 7. Events CRUD
+  // 8. Events CRUD
   app.post('/api/weddings/:id/events', requireAuth, async (req: AuthedRequest, res) => {
     try {
       const sb = req.supabase!;
       const weddingId = String(req.params.id);
-      if (!(await assertWeddingAdmin(sb, weddingId, req.authUser!))) {
+      if (!(await assertWeddingStaff(sb, weddingId, req.authUser!))) {
         return res.status(403).json({ error: 'Not authorized to create events for this wedding.' });
       }
 
@@ -818,6 +1283,7 @@ async function startServer() {
         return res.status(400).json({ error: 'Event name, date, and venue name are required.' });
       }
 
+      const isPublished = b.isPublished !== undefined ? Boolean(b.isPublished) : true;
       const { data, error } = await sb
         .from('events')
         .insert({
@@ -832,13 +1298,17 @@ async function startServer() {
           map_url: b.mapUrl || null,
           cover_image: b.coverImage || defaultCoverForEventType(b.type || 'custom'),
           dress_code: b.dressCode || null,
-          is_published: b.isPublished !== undefined ? Boolean(b.isPublished) : true,
+          is_published: isPublished,
           sort_order: Number(b.sortOrder ?? 0),
         })
         .select('*')
         .single();
 
       if (error) throw error;
+
+      if (isPublished) {
+        await grantPublishedEventAccessToGuests(sb, weddingId, data.id);
+      }
 
       const prof = await ensureUserProfile(sb, req.authUser!);
       await writeActivityLog(sb, weddingId, prof.full_name, 'Added Event', `Created new event: ${data.name}`);
@@ -855,9 +1325,9 @@ async function startServer() {
       const eventId = String(req.params.id);
       if (!isUuid(eventId)) return res.status(400).json({ error: 'Invalid event id' });
 
-      const { data: existing } = await sb.from('events').select('wedding_id').eq('id', eventId).maybeSingle();
+      const { data: existing } = await sb.from('events').select('wedding_id, is_published').eq('id', eventId).maybeSingle();
       if (!existing) return res.status(404).json({ error: 'Event not found' });
-      if (!(await assertWeddingAdmin(sb, existing.wedding_id, req.authUser!))) {
+      if (!(await assertWeddingStaff(sb, existing.wedding_id, req.authUser!))) {
         return res.status(403).json({ error: 'Not authorized' });
       }
 
@@ -878,6 +1348,11 @@ async function startServer() {
 
       const { data, error } = await sb.from('events').update(updates).eq('id', eventId).select('*').single();
       if (error) throw error;
+
+      if (!existing.is_published && data.is_published) {
+        await grantPublishedEventAccessToGuests(sb, existing.wedding_id, data.id);
+      }
+
       res.json({ event: mapEvent(data) });
     } catch (err: any) {
       res.status(500).json({ error: err?.message || 'Failed to update event' });
@@ -892,7 +1367,7 @@ async function startServer() {
 
       const { data: existing } = await sb.from('events').select('wedding_id, name').eq('id', eventId).maybeSingle();
       if (!existing) return res.status(404).json({ error: 'Event not found' });
-      if (!(await assertWeddingAdmin(sb, existing.wedding_id, req.authUser!))) {
+      if (!(await assertWeddingStaff(sb, existing.wedding_id, req.authUser!))) {
         return res.status(403).json({ error: 'Not authorized' });
       }
 
@@ -908,7 +1383,7 @@ async function startServer() {
     }
   });
 
-  // 8. Event Sections CRUD
+  // 9. Event Sections CRUD
   app.post('/api/events/:id/sections', requireAuth, async (req: AuthedRequest, res) => {
     try {
       const sb = req.supabase!;
@@ -917,7 +1392,7 @@ async function startServer() {
 
       const { data: evt } = await sb.from('events').select('wedding_id').eq('id', eventId).maybeSingle();
       if (!evt) return res.status(404).json({ error: 'Event not found' });
-      if (!(await assertWeddingAdmin(sb, evt.wedding_id, req.authUser!))) {
+      if (!(await assertWeddingStaff(sb, evt.wedding_id, req.authUser!))) {
         return res.status(403).json({ error: 'Not authorized' });
       }
 
@@ -956,7 +1431,7 @@ async function startServer() {
       const { data: existing } = await sb.from('event_sections').select('event_id').eq('id', sectionId).maybeSingle();
       if (!existing) return res.status(404).json({ error: 'Section not found' });
       const { data: evt } = await sb.from('events').select('wedding_id').eq('id', existing.event_id).maybeSingle();
-      if (!evt || !(await assertWeddingAdmin(sb, evt.wedding_id, req.authUser!))) {
+      if (!evt || !(await assertWeddingStaff(sb, evt.wedding_id, req.authUser!))) {
         return res.status(403).json({ error: 'Not authorized' });
       }
 
@@ -986,7 +1461,7 @@ async function startServer() {
       const { data: existing } = await sb.from('event_sections').select('event_id').eq('id', sectionId).maybeSingle();
       if (!existing) return res.status(404).json({ error: 'Section not found' });
       const { data: evt } = await sb.from('events').select('wedding_id').eq('id', existing.event_id).maybeSingle();
-      if (!evt || !(await assertWeddingAdmin(sb, evt.wedding_id, req.authUser!))) {
+      if (!evt || !(await assertWeddingStaff(sb, evt.wedding_id, req.authUser!))) {
         return res.status(403).json({ error: 'Not authorized' });
       }
 
@@ -998,12 +1473,12 @@ async function startServer() {
     }
   });
 
-  // 9. Announcements CRUD
+  // 10. Announcements CRUD
   app.post('/api/weddings/:id/announcements', requireAuth, async (req: AuthedRequest, res) => {
     try {
       const sb = req.supabase!;
       const weddingId = String(req.params.id);
-      if (!(await assertWeddingAdmin(sb, weddingId, req.authUser!))) {
+      if (!(await assertWeddingStaff(sb, weddingId, req.authUser!))) {
         return res.status(403).json({ error: 'Not authorized' });
       }
 
@@ -1043,7 +1518,7 @@ async function startServer() {
 
       const { data: existing } = await sb.from('announcements').select('wedding_id').eq('id', annId).maybeSingle();
       if (!existing) return res.status(404).json({ error: 'Announcement not found' });
-      if (!(await assertWeddingAdmin(sb, existing.wedding_id, req.authUser!))) {
+      if (!(await assertWeddingStaff(sb, existing.wedding_id, req.authUser!))) {
         return res.status(403).json({ error: 'Not authorized' });
       }
 
@@ -1071,7 +1546,7 @@ async function startServer() {
 
       const { data: existing } = await sb.from('announcements').select('wedding_id, title').eq('id', annId).maybeSingle();
       if (!existing) return res.status(404).json({ error: 'Announcement not found' });
-      if (!(await assertWeddingAdmin(sb, existing.wedding_id, req.authUser!))) {
+      if (!(await assertWeddingStaff(sb, existing.wedding_id, req.authUser!))) {
         return res.status(403).json({ error: 'Not authorized' });
       }
 
@@ -1087,81 +1562,7 @@ async function startServer() {
     }
   });
 
-  // 10. Guest Parties + Guest Invitations + Event Guest Access CRUD
-  app.post('/api/weddings/:id/guests', requireAuth, async (req: AuthedRequest, res) => {
-    try {
-      const sb = req.supabase!;
-      const weddingId = String(req.params.id);
-      if (!(await assertWeddingAdmin(sb, weddingId, req.authUser!))) {
-        return res.status(403).json({ error: 'Not authorized' });
-      }
-
-      const b = req.body || {};
-      if (!b.primaryName?.trim() || !b.phone?.trim()) {
-        return res.status(400).json({ error: 'Guest household name and mobile number are required.' });
-      }
-
-      const token = generateInviteToken('vows', b.primaryName.trim());
-      const { data: gpRow, error: gpErr } = await sb
-        .from('guest_parties')
-        .insert({
-          wedding_id: weddingId,
-          primary_name: b.primaryName.trim(),
-          phone: b.phone.trim(),
-          max_attendees: Math.max(1, Number(b.maxAttendees ?? 1)),
-          notes: (b.notes || '').trim() || null,
-          invitation_token: token,
-          invite_status: b.inviteStatus || 'sent',
-        })
-        .select('*')
-        .single();
-
-      if (gpErr) throw gpErr;
-
-      // Record SHA-256 token hash in guest_invitations
-      const invPayload: Record<string, any> = {
-        wedding_id: weddingId,
-        guest_party_id: gpRow.id,
-        token_hash: hashToken(token),
-        invite_type: 'guest',
-        status: 'pending',
-      };
-      let invRes = await sb.from('guest_invitations').insert(invPayload);
-      if (invRes.error && invRes.error.code === '42703') {
-        await sb.from('guest_invitations').insert({
-          wedding_id: weddingId,
-          guest_party_id: gpRow.id,
-          token_hash: hashToken(token),
-        });
-      }
-
-      // Sync event_guest_access
-      const validEventIds: string[] = Array.isArray(b.invitedEventIds)
-        ? b.invitedEventIds.filter((id: unknown) => isUuid(id))
-        : [];
-      let accessRows: any[] = [];
-      if (validEventIds.length > 0) {
-        const rowsToInsert = validEventIds.map(eventId => ({
-          guest_party_id: gpRow.id,
-          event_id: eventId,
-        }));
-        const { data: acc, error: accErr } = await sb
-          .from('event_guest_access')
-          .insert(rowsToInsert)
-          .select('*');
-        if (accErr) throw accErr;
-        accessRows = acc || [];
-      }
-
-      const prof = await ensureUserProfile(sb, req.authUser!);
-      await writeActivityLog(sb, weddingId, prof.full_name, 'Generated Guest Link', `Created invite link for ${gpRow.primary_name}`);
-
-      res.status(201).json({ guestParty: mapGuestParty(gpRow, accessRows) });
-    } catch (err: any) {
-      res.status(500).json({ error: err?.message || 'Failed to create guest household' });
-    }
-  });
-
+  // 11. Guest Parties Management (Staff can adjust maxAttendees, event access, or remove guests — no individual invite links)
   app.patch('/api/guests/:id', requireAuth, async (req: AuthedRequest, res) => {
     try {
       const sb = req.supabase!;
@@ -1169,24 +1570,17 @@ async function startServer() {
       if (!isUuid(guestId)) return res.status(400).json({ error: 'Invalid guest id' });
 
       const { data: existing } = await sb.from('guest_parties').select('*').eq('id', guestId).maybeSingle();
-      if (!existing) return res.status(404).json({ error: 'Guest household not found' });
-      if (!(await assertWeddingAdmin(sb, existing.wedding_id, req.authUser!))) {
+      if (!existing) return res.status(404).json({ error: 'Guest party not found' });
+      if (!(await assertWeddingStaff(sb, existing.wedding_id, req.authUser!))) {
         return res.status(403).json({ error: 'Not authorized' });
       }
 
       const b = req.body || {};
       const updates: Record<string, any> = { updated_at: new Date().toISOString() };
-      if (typeof b.primaryName === 'string') updates.primary_name = b.primaryName.trim();
+      if (typeof b.primaryName === 'string' && b.primaryName.trim()) updates.primary_name = b.primaryName.trim();
       if (typeof b.phone === 'string') updates.phone = b.phone.trim();
       if (typeof b.maxAttendees === 'number') updates.max_attendees = Math.max(1, b.maxAttendees);
       if (b.notes !== undefined) updates.notes = (b.notes || '').trim() || null;
-      if (typeof b.inviteStatus === 'string') updates.invite_status = b.inviteStatus;
-
-      let regeneratedToken: string | null = null;
-      if (b.regenerateToken === true || (typeof b.invitationToken === 'string' && b.invitationToken !== existing.invitation_token)) {
-        regeneratedToken = generateInviteToken('vows', b.primaryName || existing.primary_name);
-        updates.invitation_token = regeneratedToken;
-      }
 
       const { data: gpRow, error: gpErr } = await sb
         .from('guest_parties')
@@ -1195,30 +1589,6 @@ async function startServer() {
         .select('*')
         .single();
       if (gpErr) throw gpErr;
-
-      if (regeneratedToken) {
-        await sb
-          .from('guest_invitations')
-          .update({ revoked_at: new Date().toISOString() })
-          .eq('guest_party_id', guestId)
-          .is('revoked_at', null);
-
-        const invPayload: Record<string, any> = {
-          wedding_id: existing.wedding_id,
-          guest_party_id: guestId,
-          token_hash: hashToken(regeneratedToken),
-          invite_type: 'guest',
-          status: 'pending',
-        };
-        const invRes = await sb.from('guest_invitations').insert(invPayload);
-        if (invRes.error && invRes.error.code === '42703') {
-          await sb.from('guest_invitations').insert({
-            wedding_id: existing.wedding_id,
-            guest_party_id: guestId,
-            token_hash: hashToken(regeneratedToken),
-          });
-        }
-      }
 
       if (Array.isArray(b.invitedEventIds)) {
         const validEventIds = b.invitedEventIds.filter((id: unknown) => isUuid(id));
@@ -1240,7 +1610,7 @@ async function startServer() {
 
       res.json({ guestParty: mapGuestParty(gpRow, accessRows || []) });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || 'Failed to update guest household' });
+      res.status(500).json({ error: err?.message || 'Failed to update guest' });
     }
   });
 
@@ -1250,440 +1620,603 @@ async function startServer() {
       const guestId = String(req.params.id);
       if (!isUuid(guestId)) return res.status(400).json({ error: 'Invalid guest id' });
 
-      const { data: existing } = await sb.from('guest_parties').select('wedding_id').eq('id', guestId).maybeSingle();
-      if (!existing) return res.status(404).json({ error: 'Guest household not found' });
-      if (!(await assertWeddingAdmin(sb, existing.wedding_id, req.authUser!))) {
+      const { data: existing } = await sb.from('guest_parties').select('wedding_id, user_id').eq('id', guestId).maybeSingle();
+      if (!existing) return res.status(404).json({ error: 'Guest not found' });
+      if (!(await assertWeddingStaff(sb, existing.wedding_id, req.authUser!))) {
         return res.status(403).json({ error: 'Not authorized' });
       }
 
       const { error } = await sb.from('guest_parties').delete().eq('id', guestId);
       if (error) throw error;
-      res.json({ ok: true });
-    } catch (err: any) {
-      res.status(500).json({ error: err?.message || 'Failed to remove guest household' });
-    }
-  });
 
-  // 11. Admin Invitations (stored in guest_invitations with invite_type='admin')
-  app.post('/api/weddings/:id/admin-invites', requireAuth, async (req: AuthedRequest, res) => {
-    try {
-      const sb = req.supabase!;
-      const weddingId = String(req.params.id);
-      if (!(await assertWeddingAdmin(sb, weddingId, req.authUser!))) {
-        return res.status(403).json({ error: 'Not authorized' });
-      }
-
-      const { inviteeName, phone, role, side } = req.body || {};
-      if (!inviteeName?.trim() || !phone?.trim()) {
-        return res.status(400).json({ error: 'Invitee name and mobile number are required.' });
-      }
-
-      const token = generateInviteToken('vows_adm', inviteeName.trim());
-      const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
-
-      const { data, error } = await sb
-        .from('guest_invitations')
-        .insert({
-          wedding_id: weddingId,
-          guest_party_id: null,
-          token_hash: hashToken(token),
-          invite_type: 'admin',
-          invitee_name: inviteeName.trim(),
-          phone: phone.trim(),
-          role: role || 'admin',
-          side: side || 'joint',
-          token,
-          status: 'pending',
-          expires_at: expiresAt,
-        })
-        .select('*')
-        .single();
-
-      if (error) {
-        if (error.code === '42703') {
-          return res.status(400).json({
-            error: 'Run /supabase/migration_email_auth_rls.sql in Supabase SQL Editor to enable admin invitation links.',
-          });
-        }
-        throw error;
-      }
-
-      res.status(201).json({ adminInvitation: mapAdminInvitation(data) });
-    } catch (err: any) {
-      res.status(500).json({ error: err?.message || 'Failed to create admin invitation' });
-    }
-  });
-
-  app.patch('/api/admin-invites/:id/revoke', requireAuth, async (req: AuthedRequest, res) => {
-    try {
-      const sb = req.supabase!;
-      const inviteId = String(req.params.id);
-      if (!isUuid(inviteId)) return res.status(400).json({ error: 'Invalid invitation id' });
-
-      const { data: existing } = await sb.from('guest_invitations').select('wedding_id').eq('id', inviteId).maybeSingle();
-      if (!existing) return res.status(404).json({ error: 'Admin invitation not found' });
-      if (!(await assertWeddingAdmin(sb, existing.wedding_id, req.authUser!))) {
-        return res.status(403).json({ error: 'Not authorized' });
-      }
-
-      const { error } = await sb
-        .from('guest_invitations')
-        .update({ status: 'revoked', revoked_at: new Date().toISOString() })
-        .eq('id', inviteId);
-      if (error) throw error;
-      res.json({ ok: true });
-    } catch (err: any) {
-      res.status(500).json({ error: err?.message || 'Failed to revoke admin invitation' });
-    }
-  });
-
-  app.post('/api/admin-invites/:token/accept', requireAuth, async (req: AuthedRequest, res) => {
-    try {
-      const sb = req.supabase!;
-      const user = req.authUser!;
-      const token = String(req.params.token);
-      const tokenHash = hashToken(token);
-
-      const { data: invite } = await sb
-        .from('guest_invitations')
-        .select('*')
-        .eq('token_hash', tokenHash)
-        .is('revoked_at', null)
-        .maybeSingle();
-
-      if (!invite || invite.status === 'revoked') {
-        return res.status(404).json({ error: 'Admin invitation link not found or revoked.' });
-      }
-      if (invite.expires_at && new Date(invite.expires_at).getTime() < Date.now()) {
-        return res.status(410).json({ error: 'Admin invitation link has expired.' });
-      }
-
-      const profileRow = await ensureUserProfile(sb, user);
-
-      // Add active wedding_member if not already present
-      const { data: existingMember } = await sb
-        .from('wedding_members')
-        .select('*')
-        .eq('wedding_id', invite.wedding_id)
-        .eq('user_id', user.id)
-        .maybeSingle();
-
-      if (!existingMember) {
-        const memPayload: Record<string, any> = {
-          wedding_id: invite.wedding_id,
-          user_id: user.id,
-          name: profileRow.full_name || invite.invitee_name || 'Co-Planner',
-          phone: profileRow.phone || invite.phone || '',
-          email: user.email || null,
-          role: invite.role || 'admin',
-          side: invite.side || 'joint',
-          status: 'active',
-          joined_at: new Date().toISOString(),
-        };
-        const memRes = await sb.from('wedding_members').insert(memPayload);
-        if (memRes.error && memRes.error.code === '42703') {
-          delete memPayload.email;
-          await sb.from('wedding_members').insert(memPayload);
-        }
-      }
-
-      await sb
-        .from('guest_invitations')
-        .update({ status: 'accepted' })
-        .eq('id', invite.id);
-
-      await writeActivityLog(
-        sb,
-        invite.wedding_id,
-        profileRow.full_name,
-        'Joined Wedding Team',
-        `${profileRow.full_name} accepted admin invitation (${invite.role || 'admin'})`
-      );
-
-      res.json({ ok: true, weddingId: invite.wedding_id });
-    } catch (err: any) {
-      res.status(500).json({ error: err?.message || 'Failed to accept admin invitation' });
-    }
-  });
-
-  // 12. Public Guest Invitation Endpoints (Token-Gated, No Admin Auth Required)
-  async function loadInviteBundle(sb: SupabaseClient, guestPartyRow: any) {
-    const [{ data: weddingRow }, { data: accessRows }, { data: eventsRows }, { data: annRows }, { data: rsvpRows }] =
-      await Promise.all([
-        sb.from('weddings').select('*').eq('id', guestPartyRow.wedding_id).single(),
-        sb.from('event_guest_access').select('*').eq('guest_party_id', guestPartyRow.id),
-        sb
-          .from('events')
-          .select('*')
-          .eq('wedding_id', guestPartyRow.wedding_id)
-          .eq('is_published', true)
-          .order('sort_order', { ascending: true }),
-        sb
-          .from('announcements')
-          .select('*')
-          .eq('wedding_id', guestPartyRow.wedding_id)
-          .eq('is_published', true)
-          .order('created_at', { ascending: false }),
-        sb.from('event_rsvps').select('*').eq('guest_party_id', guestPartyRow.id),
-      ]);
-
-    if (!weddingRow) return null;
-
-    const invitedIds = new Set((accessRows || []).map(a => a.event_id));
-    const invitedEvents = (eventsRows || []).filter(e => invitedIds.has(e.id));
-    const invitedEventIds = invitedEvents.map(e => e.id);
-    const rsvpIds = (rsvpRows || []).map(r => r.id);
-
-    const [{ data: sectionRows }, { data: attendeeRows }] = await Promise.all([
-      invitedEventIds.length > 0
-        ? sb.from('event_sections').select('*').in('event_id', invitedEventIds).order('sort_order', { ascending: true })
-        : Promise.resolve({ data: [] as any[] }),
-      rsvpIds.length > 0
-        ? sb.from('rsvp_attendees').select('*').in('rsvp_id', rsvpIds)
-        : Promise.resolve({ data: [] as any[] }),
-    ]);
-
-    return {
-      guestParty: mapGuestParty(guestPartyRow, accessRows || []),
-      wedding: mapWedding(weddingRow),
-      events: invitedEvents.map(mapEvent),
-      sections: (sectionRows || []).map(mapSection),
-      announcements: (annRows || []).map(mapAnnouncement),
-      rsvps: (rsvpRows || []).map(r => mapRsvp(r, attendeeRows || [])),
-    };
-  }
-
-  app.get('/api/invite/:token', requireSupabase, async (req: AuthedRequest, res) => {
-    try {
-      const sb = req.supabase!;
-      const token = String(req.params.token).trim();
-      if (!token) return res.status(400).json({ error: 'Invitation token is required' });
-
-      const { data: gpRow } = await sb
-        .from('guest_parties')
-        .select('*')
-        .eq('invitation_token', token)
-        .maybeSingle();
-
-      if (!gpRow || gpRow.invite_status === 'revoked') {
-        return res.status(404).json({ error: 'Invitation link not found or expired' });
-      }
-
-      // Check token revocation in guest_invitations
-      const { data: invMeta } = await sb
-        .from('guest_invitations')
-        .select('revoked_at, expires_at')
-        .eq('token_hash', hashToken(token))
-        .maybeSingle();
-
-      if (invMeta?.revoked_at || (invMeta?.expires_at && new Date(invMeta.expires_at).getTime() < Date.now())) {
-        return res.status(404).json({ error: 'Invitation link has expired or been revoked' });
-      }
-
-      const bundle = await loadInviteBundle(sb, gpRow);
-      if (!bundle) {
-        return res.status(404).json({ error: 'Associated wedding not found' });
-      }
-
-      // Mask full phone before guest confirms mobile number in 1-step check
-      const digits = normalizeDigits(bundle.guestParty.phone);
-      const phoneLast4 = digits.slice(-4);
-
-      res.json({
-        ...bundle,
-        phoneLast4,
-        guestParty: {
-          ...bundle.guestParty,
-          phone: phoneLast4 ? `••••••${phoneLast4}` : '',
-          notes: undefined, // Never expose private admin notes to guest portal
-        },
-      });
-    } catch (err: any) {
-      console.error('GET /api/invite/:token failed:', err);
-      res.status(500).json({ error: err?.message || 'Failed to load invitation' });
-    }
-  });
-
-  app.post('/api/invite/:token/verify', requireSupabase, async (req: AuthedRequest, res) => {
-    try {
-      const sb = req.supabase!;
-      const token = String(req.params.token).trim();
-      const phoneInput = normalizeDigits(req.body?.phone);
-
-      const { data: gpRow } = await sb
-        .from('guest_parties')
-        .select('*')
-        .eq('invitation_token', token)
-        .maybeSingle();
-
-      if (!gpRow || gpRow.invite_status === 'revoked') {
-        return res.status(404).json({ error: 'Invitation link not found or revoked' });
-      }
-
-      const expectedDigits = normalizeDigits(gpRow.phone);
-      const tailLen = Math.min(8, expectedDigits.length);
-      if (tailLen >= 4 && !phoneInput.endsWith(expectedDigits.slice(-tailLen))) {
-        return res.status(403).json({
-          error: `Please enter the mobile number registered on this invitation (ending in ${expectedDigits.slice(-4)}).`,
-        });
-      }
-
-      if (gpRow.invite_status === 'created' || gpRow.invite_status === 'sent') {
+      // Also remove guest role membership if they were strictly a guest
+      if (existing.user_id) {
         await sb
-          .from('guest_parties')
-          .update({ invite_status: 'viewed', updated_at: new Date().toISOString() })
-          .eq('id', gpRow.id);
-        gpRow.invite_status = 'viewed';
+          .from('wedding_members')
+          .delete()
+          .eq('wedding_id', existing.wedding_id)
+          .eq('user_id', existing.user_id)
+          .eq('role', 'guest');
       }
 
-      const bundle = await loadInviteBundle(sb, gpRow);
-      if (!bundle) return res.status(404).json({ error: 'Associated wedding not found' });
-
-      res.json({
-        ...bundle,
-        guestParty: {
-          ...bundle.guestParty,
-          notes: undefined,
-        },
-      });
+      res.json({ ok: true });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || 'Failed to verify invitation' });
+      res.status(500).json({ error: err?.message || 'Failed to remove guest' });
     }
   });
 
-  // 13. Direct Public Event Link Endpoints
-  app.get('/api/event-link/:eventId', requireSupabase, async (req: AuthedRequest, res) => {
-    try {
-      const sb = req.supabase!;
-      const eventId = String(req.params.eventId);
-      if (!isUuid(eventId)) return res.status(404).json({ error: 'Event not found' });
+  // =====================================================================
+  // 12. GENERAL GUEST INVITATION LINK (Owner & Admin Only, 1 Active/Wedding)
+  // =====================================================================
+  app.post(
+    '/api/weddings/:id/invitations/guest',
+    inviteManageLimiter,
+    requireAuth,
+    async (req: AuthedRequest, res) => {
+      try {
+        const sb = req.supabase!;
+        const user = req.authUser!;
+        const weddingId = String(req.params.id);
+        if (!isUuid(weddingId)) return res.status(400).json({ error: 'Invalid wedding id' });
 
-      const { data: eventRow } = await sb.from('events').select('*').eq('id', eventId).maybeSingle();
-      if (!eventRow || !eventRow.is_published) {
-        return res.status(404).json({ error: 'Event not found or not published' });
-      }
-
-      const [{ data: weddingRow }, { data: sectionRows }, { data: annRows }] = await Promise.all([
-        sb.from('weddings').select('*').eq('id', eventRow.wedding_id).single(),
-        sb.from('event_sections').select('*').eq('event_id', eventId).order('sort_order', { ascending: true }),
-        sb
-          .from('announcements')
-          .select('*')
-          .eq('wedding_id', eventRow.wedding_id)
-          .eq('is_published', true)
-          .order('created_at', { ascending: false }),
-      ]);
-
-      if (!weddingRow) return res.status(404).json({ error: 'Wedding not found' });
-
-      const filteredAnnouncements = (annRows || []).filter(
-        a => a.event_id === null || a.event_id === eventId
-      );
-
-      res.json({
-        event: mapEvent(eventRow),
-        wedding: mapWedding(weddingRow),
-        sections: (sectionRows || []).map(mapSection),
-        announcements: filteredAnnouncements.map(mapAnnouncement),
-      });
-    } catch (err: any) {
-      res.status(500).json({ error: err?.message || 'Failed to load event link' });
-    }
-  });
-
-  app.post('/api/event-link/:eventId/register-guest', requireSupabase, async (req: AuthedRequest, res) => {
-    try {
-      const sb = req.supabase!;
-      const eventId = String(req.params.eventId);
-      if (!isUuid(eventId)) return res.status(404).json({ error: 'Event not found' });
-
-      const { primaryName, phone } = req.body || {};
-      const cleanDigits = normalizeDigits(phone);
-      if (cleanDigits.length < 8) {
-        return res.status(400).json({ error: 'Please enter a valid mobile number.' });
-      }
-
-      const { data: eventRow } = await sb.from('events').select('*').eq('id', eventId).maybeSingle();
-      if (!eventRow || !eventRow.is_published) {
-        return res.status(404).json({ error: 'Event not found' });
-      }
-
-      // Look up existing guest party in this wedding by phone tail
-      const { data: existingParties } = await sb
-        .from('guest_parties')
-        .select('*')
-        .eq('wedding_id', eventRow.wedding_id);
-
-      let matched = (existingParties || []).find(g => {
-        const gDigits = normalizeDigits(g.phone);
-        return gDigits.length >= 8 && gDigits.slice(-8) === cleanDigits.slice(-8);
-      });
-
-      if (!matched) {
-        if (!primaryName?.trim()) {
-          return res.status(400).json({ error: 'Please enter your name or family name to continue.' });
+        if (!(await assertWeddingAdmin(sb, weddingId, user))) {
+          return res.status(403).json({ error: 'Only wedding owners and admins can manage guest invitation links.' });
         }
-        const token = generateInviteToken('vows', primaryName.trim());
-        const { data: created, error: createErr } = await sb
-          .from('guest_parties')
+
+        // Revoke any existing active general guest link
+        const { data: prevActive } = await sb
+          .from('guest_invitations')
+          .select('id')
+          .eq('wedding_id', weddingId)
+          .eq('invite_type', 'guest')
+          .is('guest_party_id', null)
+          .is('revoked_at', null);
+
+        const isRegenerate = Boolean(prevActive && prevActive.length > 0);
+        if (isRegenerate) {
+          await sb
+            .from('guest_invitations')
+            .update({ status: 'revoked', revoked_at: new Date().toISOString() })
+            .eq('wedding_id', weddingId)
+            .eq('invite_type', 'guest')
+            .is('guest_party_id', null)
+            .is('revoked_at', null);
+        }
+
+        const rawToken = generateSecureToken();
+        const tokenHash = hashToken(rawToken);
+        const encryptedToken = encryptInviteToken(rawToken);
+        const expiresAt = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
+
+        const { data: inserted, error: insErr } = await sb
+          .from('guest_invitations')
           .insert({
-            wedding_id: eventRow.wedding_id,
-            primary_name: primaryName.trim(),
-            phone: phone.trim(),
-            max_attendees: 4,
-            notes: 'Registered via direct event invitation link',
-            invitation_token: token,
-            invite_status: 'viewed',
+            wedding_id: weddingId,
+            guest_party_id: null,
+            token_hash: tokenHash,
+            invite_type: 'guest',
+            token: encryptedToken,
+            status: 'pending',
+            expires_at: expiresAt,
           })
           .select('*')
           .single();
-        if (createErr) throw createErr;
-        matched = created;
 
-        const invRes = await sb.from('guest_invitations').insert({
-          wedding_id: eventRow.wedding_id,
-          guest_party_id: matched.id,
-          token_hash: hashToken(token),
-          invite_type: 'guest',
-          status: 'pending',
-        });
-        if (invRes.error && invRes.error.code === '42703') {
-          await sb.from('guest_invitations').insert({
-            wedding_id: eventRow.wedding_id,
-            guest_party_id: matched.id,
-            token_hash: hashToken(token),
-          });
-        }
-      }
+        if (insErr) throw insErr;
 
-      // Ensure guest has access to this event
-      await sb
-        .from('event_guest_access')
-        .upsert(
-          { guest_party_id: matched.id, event_id: eventId },
-          { onConflict: 'guest_party_id,event_id' }
+        const prof = await ensureUserProfile(sb, user);
+        await writeActivityLog(
+          sb,
+          weddingId,
+          prof.full_name,
+          isRegenerate ? 'Regenerated Guest Link' : 'Generated Guest Link',
+          `${isRegenerate ? 'Regenerated' : 'Created'} the general wedding guest invitation link`
         );
 
-      const bundle = await loadInviteBundle(sb, matched);
-      if (!bundle) return res.status(404).json({ error: 'Wedding not found' });
-
-      res.json({
-        ...bundle,
-        guestParty: {
-          ...bundle.guestParty,
-          notes: undefined,
-        },
-      });
-    } catch (err: any) {
-      res.status(500).json({ error: err?.message || 'Failed to register for event link' });
+        res.status(201).json({ invitation: mapGeneralInvitation(inserted, rawToken) });
+      } catch (err: any) {
+        console.error('POST /api/weddings/:id/invitations/guest failed:', err);
+        res.status(500).json({ error: err?.message || 'Failed to generate guest invitation link.' });
+      }
     }
-  });
+  );
 
-  // 14. Submit / Update Event RSVP (Admin JWT OR valid guest invitation token)
-  app.post('/api/rsvps', requireSupabase, async (req: AuthedRequest, res) => {
+  app.delete(
+    '/api/weddings/:id/invitations/guest',
+    inviteManageLimiter,
+    requireAuth,
+    async (req: AuthedRequest, res) => {
+      try {
+        const sb = req.supabase!;
+        const user = req.authUser!;
+        const weddingId = String(req.params.id);
+        if (!isUuid(weddingId)) return res.status(400).json({ error: 'Invalid wedding id' });
+
+        if (!(await assertWeddingAdmin(sb, weddingId, user))) {
+          return res.status(403).json({ error: 'Only wedding owners and admins can revoke guest invitation links.' });
+        }
+
+        const { error } = await sb
+          .from('guest_invitations')
+          .update({ status: 'revoked', revoked_at: new Date().toISOString() })
+          .eq('wedding_id', weddingId)
+          .eq('invite_type', 'guest')
+          .is('guest_party_id', null)
+          .is('revoked_at', null);
+
+        if (error) throw error;
+
+        const prof = await ensureUserProfile(sb, user);
+        await writeActivityLog(
+          sb,
+          weddingId,
+          prof.full_name,
+          'Revoked Guest Link',
+          'Revoked the general wedding guest invitation link'
+        );
+
+        res.json({ ok: true });
+      } catch (err: any) {
+        res.status(500).json({ error: err?.message || 'Failed to revoke guest invitation link.' });
+      }
+    }
+  );
+
+  // =====================================================================
+  // 13. GENERAL ADMIN INVITATION LINK (OWNER-ONLY, 1 Active/Wedding)
+  // =====================================================================
+  app.post(
+    '/api/weddings/:id/invitations/admin',
+    inviteManageLimiter,
+    requireAuth,
+    async (req: AuthedRequest, res) => {
+      try {
+        const sb = req.supabase!;
+        const user = req.authUser!;
+        const weddingId = String(req.params.id);
+        if (!isUuid(weddingId)) return res.status(400).json({ error: 'Invalid wedding id' });
+
+        if (!(await assertWeddingOwner(sb, weddingId, user))) {
+          return res.status(403).json({
+            error: 'Only wedding owners can generate or manage the General Admin Invitation Link.',
+          });
+        }
+
+        const { data: prevActive } = await sb
+          .from('guest_invitations')
+          .select('id')
+          .eq('wedding_id', weddingId)
+          .eq('invite_type', 'admin')
+          .is('guest_party_id', null)
+          .is('revoked_at', null);
+
+        const isRegenerate = Boolean(prevActive && prevActive.length > 0);
+        if (isRegenerate) {
+          await sb
+            .from('guest_invitations')
+            .update({ status: 'revoked', revoked_at: new Date().toISOString() })
+            .eq('wedding_id', weddingId)
+            .eq('invite_type', 'admin')
+            .is('guest_party_id', null)
+            .is('revoked_at', null);
+        }
+
+        const rawToken = generateSecureToken();
+        const tokenHash = hashToken(rawToken);
+        const encryptedToken = encryptInviteToken(rawToken);
+        const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
+
+        const { data: inserted, error: insErr } = await sb
+          .from('guest_invitations')
+          .insert({
+            wedding_id: weddingId,
+            guest_party_id: null,
+            token_hash: tokenHash,
+            invite_type: 'admin',
+            role: 'admin',
+            token: encryptedToken,
+            status: 'pending',
+            expires_at: expiresAt,
+          })
+          .select('*')
+          .single();
+
+        if (insErr) throw insErr;
+
+        const prof = await ensureUserProfile(sb, user);
+        await writeActivityLog(
+          sb,
+          weddingId,
+          prof.full_name,
+          isRegenerate ? 'Regenerated Admin Link' : 'Generated Admin Link',
+          `${isRegenerate ? 'Regenerated' : 'Created'} the general wedding admin invitation link`
+        );
+
+        res.status(201).json({ invitation: mapGeneralInvitation(inserted, rawToken) });
+      } catch (err: any) {
+        console.error('POST /api/weddings/:id/invitations/admin failed:', err);
+        res.status(500).json({ error: err?.message || 'Failed to generate admin invitation link.' });
+      }
+    }
+  );
+
+  app.delete(
+    '/api/weddings/:id/invitations/admin',
+    inviteManageLimiter,
+    requireAuth,
+    async (req: AuthedRequest, res) => {
+      try {
+        const sb = req.supabase!;
+        const user = req.authUser!;
+        const weddingId = String(req.params.id);
+        if (!isUuid(weddingId)) return res.status(400).json({ error: 'Invalid wedding id' });
+
+        if (!(await assertWeddingOwner(sb, weddingId, user))) {
+          return res.status(403).json({
+            error: 'Only wedding owners can revoke the General Admin Invitation Link.',
+          });
+        }
+
+        const { error } = await sb
+          .from('guest_invitations')
+          .update({ status: 'revoked', revoked_at: new Date().toISOString() })
+          .eq('wedding_id', weddingId)
+          .eq('invite_type', 'admin')
+          .is('guest_party_id', null)
+          .is('revoked_at', null);
+
+        if (error) throw error;
+
+        const prof = await ensureUserProfile(sb, user);
+        await writeActivityLog(
+          sb,
+          weddingId,
+          prof.full_name,
+          'Revoked Admin Link',
+          'Revoked the general wedding admin invitation link'
+        );
+
+        res.json({ ok: true });
+      } catch (err: any) {
+        res.status(500).json({ error: err?.message || 'Failed to revoke admin invitation link.' });
+      }
+    }
+  );
+
+  // =====================================================================
+  // 14. PUBLIC INVITATION LOOKUP & AUTHENTICATED SELF-REGISTRATION / JOIN
+  // =====================================================================
+  app.get(
+    '/api/invites/public/:token',
+    publicInviteLookupLimiter,
+    requireSupabase,
+    async (req: AuthedRequest, res) => {
+      try {
+        const sb = req.supabase!;
+        const token = String(req.params.token || '').trim();
+        const expectedType =
+          req.query?.type === 'guest' || req.query?.type === 'admin' ? String(req.query.type) : null;
+
+        if (!token || token.length < 10) {
+          return res.status(404).json({ error: 'Invalid invitation link.' });
+        }
+
+        const { data: invite, error: invErr } = await sb
+          .from('guest_invitations')
+          .select('id, wedding_id, invite_type, status, expires_at, revoked_at')
+          .eq('token_hash', hashToken(token))
+          .is('guest_party_id', null)
+          .maybeSingle();
+
+        if (invErr) throw invErr;
+        if (!invite) {
+          return res.status(404).json({ error: 'This invitation link is invalid or no longer exists.' });
+        }
+        if (expectedType && invite.invite_type !== expectedType) {
+          return res.status(404).json({ error: 'This invitation link is not valid for this destination.' });
+        }
+        if (invite.revoked_at || invite.status === 'revoked') {
+          return res.status(410).json({ error: 'This invitation link has been revoked by the hosts.' });
+        }
+        if (invite.expires_at && new Date(invite.expires_at).getTime() < Date.now()) {
+          return res.status(410).json({ error: 'This invitation link has expired.' });
+        }
+
+        const { data: weddingRow } = await sb
+          .from('weddings')
+          .select('id, title, bride_name, groom_name, wedding_date, location, venue_city, cover_image, story, status')
+          .eq('id', invite.wedding_id)
+          .maybeSingle();
+
+        if (!weddingRow) {
+          return res.status(404).json({ error: 'Associated wedding was not found.' });
+        }
+
+        let publicEvents: any[] = [];
+        if (invite.invite_type === 'guest') {
+          const { data: evtRows } = await sb
+            .from('events')
+            .select('id, name, type, date, start_time, venue_name')
+            .eq('wedding_id', invite.wedding_id)
+            .eq('is_published', true)
+            .order('sort_order', { ascending: true });
+          publicEvents = (evtRows || []).map(e => ({
+            id: e.id,
+            name: e.name,
+            type: e.type,
+            date: e.date,
+            startTime: e.start_time,
+            venueName: e.venue_name,
+          }));
+        }
+
+        res.json({
+          inviteType: invite.invite_type,
+          expiresAt: invite.expires_at,
+          wedding: {
+            id: weddingRow.id,
+            title: weddingRow.title,
+            brideName: weddingRow.bride_name,
+            groomName: weddingRow.groom_name,
+            weddingDate: weddingRow.wedding_date,
+            location: weddingRow.location,
+            venueCity: weddingRow.venue_city || '',
+            coverImage: weddingRow.cover_image || '/src/assets/images/vows_hero_wedding_1794475510365.jpg',
+            story: weddingRow.story || '',
+            status: weddingRow.status || 'planning',
+          },
+          publicEvents,
+        });
+      } catch (err: any) {
+        console.error('GET /api/invites/public/:token failed:', err);
+        res.status(500).json({ error: err?.message || 'Failed to validate invitation link.' });
+      }
+    }
+  );
+
+  // Guest Self-Registration Join (NEVER grants admin role)
+  app.post(
+    '/api/invites/guest/:token/join',
+    inviteJoinLimiter,
+    requireAuth,
+    async (req: AuthedRequest, res) => {
+      try {
+        const sb = req.supabase!;
+        const user = req.authUser!;
+        const token = String(req.params.token || '').trim();
+        if (!token) return res.status(400).json({ error: 'Invitation token is required.' });
+
+        const { data: invite } = await sb
+          .from('guest_invitations')
+          .select('*')
+          .eq('token_hash', hashToken(token))
+          .eq('invite_type', 'guest')
+          .is('guest_party_id', null)
+          .maybeSingle();
+
+        if (!invite) {
+          return res.status(404).json({ error: 'Guest invitation link is invalid.' });
+        }
+        if (invite.revoked_at || invite.status === 'revoked') {
+          return res.status(410).json({ error: 'This guest invitation link has been revoked.' });
+        }
+        if (invite.expires_at && new Date(invite.expires_at).getTime() < Date.now()) {
+          return res.status(410).json({ error: 'This guest invitation link has expired.' });
+        }
+
+        const profileRow = await ensureUserProfile(sb, user, {
+          fullName: typeof req.body?.fullName === 'string' ? req.body.fullName : undefined,
+          phone: typeof req.body?.phone === 'string' ? req.body.phone : undefined,
+        });
+
+        const cleanPhoneDigits = normalizeDigits(profileRow.phone);
+        if (!profileRow.full_name?.trim() || cleanPhoneDigits.length < 7) {
+          return res.status(400).json({
+            error: 'Please enter your full name and mobile number to complete your guest profile.',
+            needsProfileCompletion: true,
+          });
+        }
+
+        const existingRole = await getWeddingUserRole(sb, invite.wedding_id, user);
+        let finalRole: WeddingRole = existingRole || 'guest';
+
+        if (!existingRole) {
+          const memberPayload: Record<string, any> = {
+            wedding_id: invite.wedding_id,
+            user_id: user.id,
+            name: profileRow.full_name.trim(),
+            phone: profileRow.phone.trim(),
+            email: user.email || null,
+            role: 'guest',
+            side: 'joint',
+            status: 'active',
+            joined_at: new Date().toISOString(),
+          };
+          let memRes = await sb.from('wedding_members').insert(memberPayload);
+          if (memRes.error && memRes.error.code === '42703') {
+            delete memberPayload.email;
+            memRes = await sb.from('wedding_members').insert(memberPayload);
+          }
+          if (memRes.error && memRes.error.code !== '23505') {
+            throw memRes.error;
+          }
+          finalRole = 'guest';
+        }
+
+        // Ensure a single guest_parties record exists for this user in this wedding
+        let { data: guestParty } = await sb
+          .from('guest_parties')
+          .select('*')
+          .eq('wedding_id', invite.wedding_id)
+          .eq('user_id', user.id)
+          .maybeSingle();
+
+        if (!guestParty) {
+          const internalPartyToken = `gp_${crypto.randomBytes(8).toString('hex')}`;
+          const { data: createdGp, error: gpErr } = await sb
+            .from('guest_parties')
+            .insert({
+              wedding_id: invite.wedding_id,
+              user_id: user.id,
+              primary_name: profileRow.full_name.trim(),
+              phone: profileRow.phone.trim(),
+              max_attendees: 6,
+              notes: 'Joined via General Guest Invitation Link',
+              invitation_token: internalPartyToken,
+              invite_status: 'viewed',
+            })
+            .select('*')
+            .single();
+
+          if (gpErr) throw gpErr;
+          guestParty = createdGp;
+        }
+
+        // Grant access to all currently published events of this wedding
+        const { data: pubEvents } = await sb
+          .from('events')
+          .select('id')
+          .eq('wedding_id', invite.wedding_id)
+          .eq('is_published', true);
+
+        if (pubEvents && pubEvents.length > 0) {
+          await sb
+            .from('event_guest_access')
+            .upsert(
+              pubEvents.map(e => ({
+                guest_party_id: guestParty.id,
+                event_id: e.id,
+              })),
+              { onConflict: 'guest_party_id,event_id' }
+            );
+        }
+
+        await writeActivityLog(
+          sb,
+          invite.wedding_id,
+          profileRow.full_name,
+          'Guest Joined Wedding',
+          `${profileRow.full_name} joined via the General Guest Invitation Link`
+        );
+
+        res.json({
+          ok: true,
+          weddingId: invite.wedding_id,
+          role: finalRole,
+          guestPartyId: guestParty.id,
+        });
+      } catch (err: any) {
+        console.error('POST /api/invites/guest/:token/join failed:', err);
+        res.status(500).json({ error: err?.message || 'Failed to join wedding as guest.' });
+      }
+    }
+  );
+
+  // General Admin Invitation Join (Server enforces role = 'admin', NEVER trusts client role/weddingId)
+  app.post(
+    '/api/invites/admin/:token/join',
+    inviteJoinLimiter,
+    requireAuth,
+    async (req: AuthedRequest, res) => {
+      try {
+        const sb = req.supabase!;
+        const user = req.authUser!;
+        const token = String(req.params.token || '').trim();
+        if (!token) return res.status(400).json({ error: 'Invitation token is required.' });
+
+        const { data: invite } = await sb
+          .from('guest_invitations')
+          .select('*')
+          .eq('token_hash', hashToken(token))
+          .eq('invite_type', 'admin')
+          .is('guest_party_id', null)
+          .maybeSingle();
+
+        if (!invite) {
+          return res.status(404).json({ error: 'Admin invitation link is invalid.' });
+        }
+        if (invite.revoked_at || invite.status === 'revoked') {
+          return res.status(410).json({ error: 'This admin invitation link has been revoked.' });
+        }
+        if (invite.expires_at && new Date(invite.expires_at).getTime() < Date.now()) {
+          return res.status(410).json({ error: 'This admin invitation link has expired.' });
+        }
+
+        const profileRow = await ensureUserProfile(sb, user, {
+          fullName: typeof req.body?.fullName === 'string' ? req.body.fullName : undefined,
+          phone: typeof req.body?.phone === 'string' ? req.body.phone : undefined,
+        });
+
+        const existingRole = await getWeddingUserRole(sb, invite.wedding_id, user);
+        let resultingRole: WeddingRole = 'admin';
+
+        if (existingRole === 'owner') {
+          resultingRole = 'owner';
+        } else if (existingRole === 'admin') {
+          resultingRole = 'admin';
+        } else if (existingRole === 'guest' || existingRole === 'event_manager') {
+          const { error: updErr } = await sb
+            .from('wedding_members')
+            .update({
+              role: 'admin',
+              status: 'active',
+              name: profileRow.full_name.trim(),
+              phone: profileRow.phone || '',
+              joined_at: new Date().toISOString(),
+            })
+            .eq('wedding_id', invite.wedding_id)
+            .eq('user_id', user.id);
+          if (updErr) throw updErr;
+          resultingRole = 'admin';
+        } else {
+          const memPayload: Record<string, any> = {
+            wedding_id: invite.wedding_id,
+            user_id: user.id,
+            name: profileRow.full_name.trim(),
+            phone: profileRow.phone || '',
+            email: user.email || null,
+            role: 'admin',
+            side: 'joint',
+            status: 'active',
+            joined_at: new Date().toISOString(),
+          };
+          let memRes = await sb.from('wedding_members').insert(memPayload);
+          if (memRes.error && memRes.error.code === '42703') {
+            delete memPayload.email;
+            memRes = await sb.from('wedding_members').insert(memPayload);
+          }
+          if (memRes.error && memRes.error.code !== '23505') {
+            throw memRes.error;
+          }
+          resultingRole = 'admin';
+        }
+
+        await writeActivityLog(
+          sb,
+          invite.wedding_id,
+          profileRow.full_name,
+          'Joined as Admin',
+          `${profileRow.full_name} joined as Wedding Admin via the General Admin Invitation Link`
+        );
+
+        res.json({
+          ok: true,
+          weddingId: invite.wedding_id,
+          role: resultingRole,
+        });
+      } catch (err: any) {
+        console.error('POST /api/invites/admin/:token/join failed:', err);
+        res.status(500).json({ error: err?.message || 'Failed to join wedding as admin.' });
+      }
+    }
+  );
+
+  // 15. Submit / Update Event RSVP (Authenticated Guest Owner OR Wedding Staff)
+  app.post('/api/rsvps', requireAuth, async (req: AuthedRequest, res) => {
     try {
       const sb = req.supabase!;
-      const { guestPartyId, eventId, status, attendees, invitationToken } = req.body || {};
+      const user = req.authUser!;
+      const { guestPartyId, eventId, status, attendees } = req.body || {};
 
       if (!isUuid(guestPartyId) || !isUuid(eventId)) {
         return res.status(400).json({ error: 'Valid guestPartyId and eventId are required.' });
@@ -1694,29 +2227,23 @@ async function startServer() {
 
       const { data: gpRow } = await sb.from('guest_parties').select('*').eq('id', guestPartyId).maybeSingle();
       if (!gpRow || gpRow.invite_status === 'revoked') {
-        return res.status(404).json({ error: 'Guest invitation not found or revoked.' });
+        return res.status(404).json({ error: 'Guest record not found.' });
       }
 
-      // Authorize caller: either valid guest invitationToken OR authenticated wedding admin
-      let authorized = false;
-      if (typeof invitationToken === 'string' && invitationToken === gpRow.invitation_token) {
-        authorized = true;
-      } else {
-        const authHeader = req.headers.authorization || '';
-        const jwt = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-        if (jwt) {
-          const { data: authData } = await sb.auth.getUser(jwt);
-          if (authData?.user && (await assertWeddingAdmin(sb, gpRow.wedding_id, authData.user))) {
-            authorized = true;
-          }
-        }
+      const isPartyOwner = gpRow.user_id === user.id;
+      const isStaff = await assertWeddingStaff(sb, gpRow.wedding_id, user);
+      if (!isPartyOwner && !isStaff) {
+        return res.status(403).json({ error: 'Not authorized to submit RSVP for this guest.' });
       }
 
-      if (!authorized) {
-        return res.status(403).json({ error: 'Not authorized to submit RSVP for this invitation.' });
+      const { data: evtRow } = await sb.from('events').select('id, wedding_id, name, is_published').eq('id', eventId).maybeSingle();
+      if (!evtRow || evtRow.wedding_id !== gpRow.wedding_id) {
+        return res.status(404).json({ error: 'Event not found for this wedding.' });
+      }
+      if (!isStaff && !evtRow.is_published) {
+        return res.status(403).json({ error: 'This event is not published.' });
       }
 
-      // Verify guest has access to this event
       const { data: accessRow } = await sb
         .from('event_guest_access')
         .select('id')
@@ -1725,7 +2252,7 @@ async function startServer() {
         .maybeSingle();
 
       if (!accessRow) {
-        return res.status(403).json({ error: 'This household is not invited to the selected event.' });
+        return res.status(403).json({ error: 'You do not have access to RSVP for this event.' });
       }
 
       const normalizedAttendees =
@@ -1757,7 +2284,6 @@ async function startServer() {
 
       if (rsvpErr) throw rsvpErr;
 
-      // Replace rsvp_attendees for this rsvp_id
       await sb.from('rsvp_attendees').delete().eq('rsvp_id', rsvpRow.id);
       let insertedAttendees: any[] = [];
       if (normalizedAttendees.length > 0) {
@@ -1769,19 +2295,17 @@ async function startServer() {
         insertedAttendees = attData || [];
       }
 
-      // Mark invitation status as rsvp_completed
       await sb
         .from('guest_parties')
         .update({ invite_status: 'rsvp_completed', updated_at: new Date().toISOString() })
         .eq('id', guestPartyId);
 
-      const { data: evtRow } = await sb.from('events').select('name').eq('id', eventId).maybeSingle();
       const desc =
         status === 'attending'
-          ? `Confirmed ${normalizedAttendees.length} guests for ${evtRow?.name || 'event'}`
+          ? `Confirmed ${normalizedAttendees.length} guests for ${evtRow.name}`
           : status === 'maybe'
-          ? `Marked Maybe for ${evtRow?.name || 'event'}`
-          : `Declined invitation for ${evtRow?.name || 'event'}`;
+          ? `Marked Maybe for ${evtRow.name}`
+          : `Declined invitation for ${evtRow.name}`;
       await writeActivityLog(sb, gpRow.wedding_id, gpRow.primary_name, 'Submitted RSVP', desc);
 
       res.json({ rsvp: mapRsvp(rsvpRow, insertedAttendees) });

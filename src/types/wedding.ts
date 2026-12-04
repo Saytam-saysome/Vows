@@ -3,7 +3,7 @@
  * Relational schema representation aligned with PostgreSQL / Supabase
  */
 
-export type UserRole = 'owner' | 'admin' | 'event_manager';
+export type UserRole = 'owner' | 'admin' | 'event_manager' | 'guest';
 export type FamilySide = 'bride' | 'groom' | 'joint';
 export type FoodPreference = 'veg' | 'non_veg' | 'special';
 export type RSVPStatus = 'attending' | 'not_attending' | 'maybe' | 'pending';
@@ -93,6 +93,7 @@ export interface Announcement {
 export interface GuestParty {
   id: string;
   weddingId: string;
+  userId?: string;
   primaryName: string;
   phone: string;
   maxAttendees: number;
@@ -121,17 +122,28 @@ export interface EventRSVP {
   updatedAt: string;
 }
 
-export interface AdminInvitation {
+export interface GeneralInvitation {
   id: string;
   weddingId: string;
-  inviteeName: string;
-  phone: string;
-  role: UserRole;
-  side: FamilySide;
+  inviteType: 'guest' | 'admin';
   token: string;
-  status: 'pending' | 'accepted' | 'expired' | 'revoked';
-  expiresAt: string;
+  status: 'active' | 'revoked' | 'expired';
+  expiresAt?: string;
   createdAt: string;
+}
+
+export interface PublicInvitationPreview {
+  inviteType: 'guest' | 'admin';
+  expiresAt?: string;
+  wedding: Omit<Wedding, 'createdBy' | 'createdAt'>;
+  publicEvents: {
+    id: string;
+    name: string;
+    type: EventType;
+    date: string;
+    startTime: string;
+    venueName: string;
+  }[];
 }
 
 export interface ActivityLog {

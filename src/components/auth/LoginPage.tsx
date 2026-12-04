@@ -17,7 +17,11 @@ import { weddingStorage } from '../../services/storage';
 import { isSupabaseConfigured, signInWithEmail, signUpWithEmail } from '../../lib/supabase';
 
 interface LoginPageProps {
-  onLoginSuccess: (target: 'couple' | 'admin' | 'guest', guestToken?: string) => void;
+  onLoginSuccess: (
+    target: 'couple' | 'admin' | 'guest',
+    inviteToken?: string,
+    inviteMode?: 'guest' | 'admin'
+  ) => void;
   onExploreFeatures: () => void;
 }
 
@@ -117,28 +121,45 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
   const handleOpenInviteCode = async () => {
     setError(null);
     setInfoMessage(null);
-    let token = inviteCode.trim();
-    if (!token) {
-      setError('Please enter an invitation token or link.');
+    const raw = inviteCode.trim();
+    if (!raw) {
+      setError('Please enter a wedding invitation link or token.');
       return;
     }
-    if (token.includes('invite=')) {
+
+    let token = raw;
+    let detectedMode: 'guest' | 'admin' | undefined;
+
+    if (raw.includes('guest_invite=') || raw.includes('admin_invite=') || raw.includes('invite=')) {
       try {
-        const parsed = new URL(token);
-        token = parsed.searchParams.get('invite') || token;
+        const parsed = new URL(raw.startsWith('http') ? raw : `https://vows.local/${raw.replace(/^\/+/, '')}`);
+        if (parsed.searchParams.get('admin_invite')) {
+          token = parsed.searchParams.get('admin_invite')!;
+          detectedMode = 'admin';
+        } else if (parsed.searchParams.get('guest_invite')) {
+          token = parsed.searchParams.get('guest_invite')!;
+          detectedMode = 'guest';
+        } else if (parsed.searchParams.get('invite')) {
+          token = parsed.searchParams.get('invite')!;
+          detectedMode = 'guest';
+        }
       } catch {
-        token = token.split('invite=')[1]?.split('&')[0] || token;
+        // Fallback string split below
       }
     }
 
     setLoading(true);
     try {
-      const bundle = await weddingStorage.fetchInviteByToken(token);
+      const preview = await weddingStorage.fetchPublicInvitation(token, detectedMode);
       setLoading(false);
-      onLoginSuccess('guest', bundle.guestParty.invitationToken);
+      onLoginSuccess(
+        preview.inviteType === 'admin' ? 'admin' : 'guest',
+        token,
+        preview.inviteType
+      );
     } catch (err: any) {
       setLoading(false);
-      setError(err?.message || 'Invitation link or token not found.');
+      setError(err?.message || 'Invitation link or token is invalid, revoked, or expired.');
     }
   };
 
@@ -192,11 +213,11 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
                 <div className="flex items-center gap-2 text-[#B69A69]">
                   <Link2 className="w-4 h-4" />
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-[#282622]">
-                    Working Event Links
+                    General Invite Links
                   </h3>
                 </div>
                 <p className="text-xs text-[#81796D] leading-relaxed">
-                  Generate unique guest & event links for WhatsApp so guests only view functions they are invited to.
+                  Share one general guest link via WhatsApp for self-signup RSVPs and a separate owner-controlled admin link.
                 </p>
               </div>
 
@@ -462,7 +483,7 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
                   /* Guest Invitation Code Entry */
                   <div className="space-y-4">
                     <p className="text-xs text-[#81796D] leading-relaxed">
-                      Received a personalized wedding link or token via WhatsApp? Paste it below to view your celebration itinerary and submit your RSVP.
+                      Received a wedding invitation link or token? Paste it below to view the wedding invitation and join the celebration.
                     </p>
 
                     <div>
