@@ -163,23 +163,23 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Top Header & Category Toggle */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E8E1D5]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#ECD8C4]">
         <div>
-          <h3 className="font-serif text-2xl text-[#282622] font-semibold">People & Access</h3>
-          <p className="text-xs text-[#81796D]">
+          <h3 className="font-serif text-2xl text-[#3B1620] font-semibold">People &amp; Access</h3>
+          <p className="text-xs text-[#6E5056]">
             View registered wedding guests, adjust function access, and manage wedding team administrators.
           </p>
         </div>
 
         {/* Category Segmented Control */}
-        <div className="inline-flex p-1 bg-white rounded-xl border border-[#E8E1D5] shadow-xs self-start sm:self-auto">
+        <div className="inline-flex p-1 bg-[#F9E8D9] rounded-xl border border-[#ECD8C4] shadow-xs self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setActiveCategory('guests')}
-            className={`px-4 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
+            className={`px-4 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap ${
               activeCategory === 'guests'
-                ? 'bg-[#282622] text-[#FAF8F3]'
-                : 'text-[#81796D] hover:text-[#282622]'
+                ? 'bg-[#781B32] text-[#FFFDF9]'
+                : 'text-[#6E5056] hover:text-[#3B1620]'
             }`}
           >
             <Users className="w-3.5 h-3.5" />
@@ -188,10 +188,10 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
           <button
             type="button"
             onClick={() => setActiveCategory('admins')}
-            className={`px-4 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
+            className={`px-4 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap ${
               activeCategory === 'admins'
-                ? 'bg-[#282622] text-[#FAF8F3]'
-                : 'text-[#81796D] hover:text-[#282622]'
+                ? 'bg-[#781B32] text-[#FFFDF9]'
+                : 'text-[#6E5056] hover:text-[#3B1620]'
             }`}
           >
             <Shield className="w-3.5 h-3.5" />
@@ -201,7 +201,7 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
       </div>
 
       {actionError && (
-        <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center justify-between gap-2">
+        <div className="p-3 bg-red-50 border border-[#C62828]/30 rounded-xl text-xs text-[#C62828] flex items-center justify-between gap-2">
           <span>{actionError}</span>
           <button type="button" onClick={() => setActionError(null)} className="font-medium underline">
             Dismiss
@@ -212,37 +212,37 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
       {/* SEARCH & FILTERS BAR */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-sm">
-          <Search className="w-3.5 h-3.5 text-[#81796D] absolute left-3 top-3 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-[#6E5056] absolute left-3 top-3 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder={activeCategory === 'guests' ? 'Search guests by name or phone...' : 'Search admins...'}
-            className="w-full pl-8 pr-3 py-2 bg-white border border-[#E8E1D5] rounded-xl text-xs text-[#282622] focus:border-[#B69A69] outline-none"
+            className="w-full pl-8 pr-3 py-2 bg-[#FFFDF9] border border-[#ECD8C4] rounded-xl text-xs text-[#2D1A1E] focus:border-[#C62828] outline-none"
           />
         </div>
 
         {activeCategory === 'guests' && (
-          <div className="flex items-center gap-2 self-start sm:self-auto">
-            <div className="flex items-center gap-1 bg-[#FAF8F3] p-1 rounded-xl border border-[#E8E1D5] text-xs">
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <div className="flex items-center gap-1 bg-[#F9E8D9] p-1 rounded-xl border border-[#ECD8C4] text-xs">
               <button
                 type="button"
                 onClick={() => setRsvpFilter('all')}
-                className={`px-2.5 py-1 rounded-lg ${rsvpFilter === 'all' ? 'bg-white font-medium shadow-xs text-[#282622]' : 'text-[#81796D]'}`}
+                className={`px-2.5 py-1 rounded-lg ${rsvpFilter === 'all' ? 'bg-[#FFFDF9] font-semibold shadow-xs text-[#3B1620]' : 'text-[#6E5056]'}`}
               >
                 All
               </button>
               <button
                 type="button"
                 onClick={() => setRsvpFilter('completed')}
-                className={`px-2.5 py-1 rounded-lg ${rsvpFilter === 'completed' ? 'bg-white font-medium shadow-xs text-[#83977B]' : 'text-[#81796D]'}`}
+                className={`px-2.5 py-1 rounded-lg ${rsvpFilter === 'completed' ? 'bg-[#FFFDF9] font-semibold shadow-xs text-[#477A50]' : 'text-[#6E5056]'}`}
               >
                 RSVP Done
               </button>
               <button
                 type="button"
                 onClick={() => setRsvpFilter('pending')}
-                className={`px-2.5 py-1 rounded-lg ${rsvpFilter === 'pending' ? 'bg-white font-medium shadow-xs text-[#B69A69]' : 'text-[#81796D]'}`}
+                className={`px-2.5 py-1 rounded-lg ${rsvpFilter === 'pending' ? 'bg-[#FFFDF9] font-semibold shadow-xs text-[#C62828]' : 'text-[#6E5056]'}`}
               >
                 Pending
               </button>
@@ -252,7 +252,7 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
               <button
                 type="button"
                 onClick={onNavigateInvitations}
-                className="py-2 px-3.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium flex items-center gap-1.5 shadow-xs whitespace-nowrap"
+                className="py-2 px-3.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs whitespace-nowrap"
               >
                 <span>Share General Guest Link</span>
               </button>
@@ -264,9 +264,9 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
           <button
             type="button"
             onClick={() => setIsInvitingAdmin(true)}
-            className="py-2 px-3.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium flex items-center gap-1.5 shadow-xs whitespace-nowrap"
+            className="py-2 px-3.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs whitespace-nowrap"
           >
-            <Plus className="w-3.5 h-3.5 text-[#B69A69]" />
+            <Plus className="w-3.5 h-3.5 text-[#F5C542]" />
             <span>Add Team Member</span>
           </button>
         )}
@@ -276,61 +276,61 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
       {activeCategory === 'guests' && (
         <div className="space-y-4">
           {editingGuest && (
-            <div className="p-6 bg-white rounded-2xl border border-[#B69A69] shadow-lg space-y-4 animate-in fade-in duration-150">
-              <div className="flex items-center justify-between pb-2 border-b border-[#E8E1D5]">
-                <h4 className="font-serif text-xl font-semibold text-[#282622]">
+            <div className="p-6 bg-[#FFFDF9] rounded-2xl border border-[#C99A45] shadow-lg space-y-4 animate-in fade-in duration-150">
+              <div className="flex items-center justify-between pb-2 border-b border-[#ECD8C4]">
+                <h4 className="font-serif text-xl font-semibold text-[#3B1620]">
                   Edit Guest Settings
                 </h4>
-                <span className="text-xs text-[#81796D]">{editingGuest.primaryName}</span>
+                <span className="text-xs text-[#6E5056]">{editingGuest.primaryName}</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                 <div>
-                  <label className="block font-medium text-[#81796D] mb-1">Guest Name *</label>
+                  <label className="block font-medium text-[#6E5056] mb-1">Guest Name *</label>
                   <input
                     type="text"
                     value={guestName}
                     onChange={e => setGuestName(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
+                    className="w-full px-3 py-2 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-[#2D1A1E] outline-none"
                     autoFocus
                   />
                 </div>
 
                 <div>
-                  <label className="block font-medium text-[#81796D] mb-1">Mobile Number *</label>
+                  <label className="block font-medium text-[#6E5056] mb-1">Mobile Number *</label>
                   <input
                     type="tel"
                     value={guestPhone}
                     onChange={e => setGuestPhone(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
+                    className="w-full px-3 py-2 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-[#2D1A1E] outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-medium text-[#81796D] mb-1">Maximum Allowed Attendees</label>
+                  <label className="block font-medium text-[#6E5056] mb-1">Maximum Allowed Attendees</label>
                   <input
                     type="number"
                     min={1}
                     max={15}
                     value={maxAttendees}
                     onChange={e => setMaxAttendees(parseInt(e.target.value, 10) || 1)}
-                    className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
+                    className="w-full px-3 py-2 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-[#2D1A1E] outline-none"
                   />
                 </div>
 
                 <div className="sm:col-span-3">
-                  <label className="block font-medium text-[#81796D] mb-1">Private Admin Notes</label>
+                  <label className="block font-medium text-[#6E5056] mb-1">Private Admin Notes</label>
                   <input
                     type="text"
                     value={guestNotes}
                     onChange={e => setGuestNotes(e.target.value)}
                     placeholder="e.g. Bride's maternal uncle, traveling from Delhi"
-                    className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
+                    className="w-full px-3 py-2 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-[#2D1A1E] outline-none"
                   />
                 </div>
 
                 <div className="sm:col-span-3 pt-2">
-                  <label className="block font-medium text-[#81796D] mb-2 uppercase tracking-wider text-[11px]">
+                  <label className="block font-medium text-[#6E5056] mb-2 uppercase tracking-wider text-[11px]">
                     Permitted Functions
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -346,14 +346,14 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
                           }}
                           className={`p-2.5 rounded-xl border cursor-pointer text-xs transition-colors flex items-center justify-between ${
                             isSelected
-                              ? 'bg-white border-[#B69A69] font-medium text-[#282622]'
-                              : 'bg-[#FAF8F3] border-[#E8E1D5] text-[#81796D]'
+                              ? 'bg-[#FDF0EB] border-[#C62828] font-medium text-[#3B1620]'
+                              : 'bg-[#FFF5E6] border-[#ECD8C4] text-[#6E5056]'
                           }`}
                         >
                           <span className="truncate">{evt.name}</span>
                           <span
                             className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center text-[10px] ${
-                              isSelected ? 'bg-[#B69A69] text-white border-[#B69A69]' : 'border-[#E8E1D5]'
+                              isSelected ? 'bg-[#C62828] text-[#FFFDF9] border-[#C62828]' : 'border-[#ECD8C4]'
                             }`}
                           >
                             {isSelected && '✓'}
@@ -365,11 +365,11 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-[#E8E1D5]">
+              <div className="flex justify-end gap-2 pt-3 border-t border-[#ECD8C4]">
                 <button
                   type="button"
                   onClick={() => setEditingGuest(null)}
-                  className="px-4 py-2 border border-[#E8E1D5] rounded-xl text-xs font-medium text-[#81796D]"
+                  className="px-4 py-2 border border-[#ECD8C4] rounded-xl text-xs font-medium text-[#6E5056]"
                 >
                   Cancel
                 </button>
@@ -377,7 +377,7 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
                   type="button"
                   onClick={handleSaveGuest}
                   disabled={isSubmitting}
-                  className="px-5 py-2 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] disabled:opacity-60 rounded-xl text-xs font-medium"
+                  className="px-5 py-2 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold"
                 >
                   {isSubmitting ? 'Saving...' : 'Update Guest'}
                 </button>
@@ -386,23 +386,23 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
           )}
 
           {/* Guests Table */}
-          <div className="bg-white rounded-2xl border border-[#E8E1D5] shadow-xs overflow-hidden">
+          <div className="bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#FAF8F3] text-[#81796D] border-b border-[#E8E1D5] uppercase tracking-wider text-[11px]">
+                <thead className="bg-[#FDF0EB] text-[#6E5056] border-b border-[#ECD8C4] uppercase tracking-wider text-[11px]">
                   <tr>
-                    <th className="py-3 px-4 font-medium">Guest</th>
-                    <th className="py-3 px-4 font-medium">Mobile</th>
-                    <th className="py-3 px-4 font-medium text-center">Confirmed / Max</th>
-                    <th className="py-3 px-4 font-medium">RSVP Status</th>
-                    <th className="py-3 px-4 font-medium">Functions Access</th>
-                    <th className="py-3 px-4 font-medium text-right">Actions</th>
+                    <th className="py-3 px-4 font-semibold">Guest</th>
+                    <th className="py-3 px-4 font-semibold">Mobile</th>
+                    <th className="py-3 px-4 font-semibold text-center">Confirmed / Max</th>
+                    <th className="py-3 px-4 font-semibold">RSVP Status</th>
+                    <th className="py-3 px-4 font-semibold">Functions Access</th>
+                    <th className="py-3 px-4 font-semibold text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E8E1D5]">
+                <tbody className="divide-y divide-[#ECD8C4]">
                   {filteredGuests.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-[#81796D] italic">
+                      <td colSpan={6} className="py-8 text-center text-[#6E5056] italic">
                         No guests have joined yet. Share your General Guest Invitation Link from Invitations &amp; Links.
                       </td>
                     </tr>
@@ -416,29 +416,29 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
                       const isConfirming = confirmDeleteGuestId === guest.id;
 
                       return (
-                        <tr key={guest.id} className="hover:bg-[#FAF8F3]/50 transition-colors">
-                          <td className="py-3.5 px-4 font-medium text-[#282622]">
+                        <tr key={guest.id} className="hover:bg-[#FFF5E6]/70 transition-colors">
+                          <td className="py-3.5 px-4 font-medium text-[#3B1620]">
                             <p className="font-serif text-sm font-semibold">{guest.primaryName}</p>
-                            {guest.notes && <p className="text-[11px] text-[#81796D] font-normal">{guest.notes}</p>}
+                            {guest.notes && <p className="text-[11px] text-[#6E5056] font-normal">{guest.notes}</p>}
                           </td>
 
-                          <td className="py-3.5 px-4 text-[#81796D] tabular-nums font-mono">
+                          <td className="py-3.5 px-4 text-[#6E5056] tabular-nums font-mono">
                             {guest.phone}
                           </td>
 
                           <td className="py-3.5 px-4 text-center tabular-nums">
-                            <span className="font-semibold text-[#83977B]">{totalConfirmed}</span>
-                            <span className="text-[#81796D]"> / {guest.maxAttendees}</span>
+                            <span className="font-semibold text-[#477A50]">{totalConfirmed}</span>
+                            <span className="text-[#6E5056]"> / {guest.maxAttendees}</span>
                           </td>
 
                           <td className="py-3.5 px-4">
                             <span
                               className={`px-2.5 py-1 rounded-md text-[11px] font-medium border ${
                                 guest.inviteStatus === 'rsvp_completed'
-                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                  ? 'bg-[#477A50]/12 text-[#477A50] border-[#477A50]/30'
                                   : guest.inviteStatus === 'viewed'
-                                  ? 'bg-blue-50 text-blue-800 border-blue-200'
-                                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                                  ? 'bg-[#D93672]/10 text-[#D93672] border-[#D93672]/25'
+                                  : 'bg-[#F4A51C]/15 text-[#781B32] border-[#F4A51C]/35'
                               }`}
                             >
                               {guest.inviteStatus === 'rsvp_completed'
@@ -450,7 +450,7 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
                           </td>
 
                           <td className="py-3.5 px-4">
-                            <span className="text-xs text-[#282622] font-medium">
+                            <span className="text-xs text-[#3B1620] font-medium">
                               {guest.invitedEventIds.length} of {events.length} Functions
                             </span>
                           </td>
@@ -460,7 +460,7 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
                               <button
                                 type="button"
                                 onClick={() => setInspectingGuest(guest)}
-                                className="px-2.5 py-1 bg-[#282622] text-white hover:bg-[#1F1E1B] rounded-lg text-[11px] font-medium transition-colors"
+                                className="px-2.5 py-1 bg-[#781B32] text-[#FFFDF9] hover:bg-[#5E1426] rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap"
                               >
                                 View RSVP
                               </button>
@@ -468,7 +468,7 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
                               <button
                                 type="button"
                                 onClick={() => handleStartEditGuest(guest)}
-                                className="p-1 text-[#81796D] hover:text-[#282622]"
+                                className="p-1 text-[#6E5056] hover:text-[#3B1620]"
                                 title="Edit guest details"
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
@@ -479,14 +479,14 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteGuest(guest.id)}
-                                    className="px-2 py-0.5 bg-red-600 text-white rounded text-[10px]"
+                                    className="px-2 py-0.5 bg-[#C62828] text-[#FFFDF9] rounded text-[10px]"
                                   >
                                     Remove
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteGuestId(null)}
-                                    className="px-1.5 py-0.5 border border-[#E8E1D5] rounded text-[10px]"
+                                    className="px-1.5 py-0.5 border border-[#ECD8C4] rounded text-[10px]"
                                   >
                                     Cancel
                                   </button>
@@ -495,7 +495,7 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteGuestId(guest.id)}
-                                  className="p-1 text-[#81796D] hover:text-red-600"
+                                  className="p-1 text-[#6E5056] hover:text-[#C62828]"
                                   title="Remove guest"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -518,66 +518,66 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
       {activeCategory === 'admins' && (
         <div className="space-y-4">
           {isInvitingAdmin && (
-            <div className="p-6 bg-white rounded-2xl border border-[#B69A69] shadow-lg space-y-4 animate-in fade-in duration-150">
-              <div className="flex items-center justify-between pb-2 border-b border-[#E8E1D5]">
-                <h4 className="font-serif text-xl font-semibold text-[#282622]">Add Family Administrator</h4>
-                <span className="text-xs text-[#81796D]">Privileged Access</span>
+            <div className="p-6 bg-[#FFFDF9] rounded-2xl border border-[#C99A45] shadow-lg space-y-4 animate-in fade-in duration-150">
+              <div className="flex items-center justify-between pb-2 border-b border-[#ECD8C4]">
+                <h4 className="font-serif text-xl font-semibold text-[#3B1620]">Add Family Administrator</h4>
+                <span className="text-xs text-[#6E5056]">Privileged Access</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs">
                 <div>
-                  <label className="block font-medium text-[#81796D] mb-1">Full Name *</label>
+                  <label className="block font-medium text-[#6E5056] mb-1">Full Name *</label>
                   <input
                     type="text"
                     value={adminName}
                     onChange={e => setAdminName(e.target.value)}
                     placeholder="e.g. Suresh Kapoor"
-                    className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
+                    className="w-full px-3 py-2 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-[#2D1A1E] outline-none"
                     autoFocus
                   />
                 </div>
 
                 <div>
-                  <label className="block font-medium text-[#81796D] mb-1">Email Address</label>
+                  <label className="block font-medium text-[#6E5056] mb-1">Email Address</label>
                   <input
                     type="email"
                     value={adminEmail}
                     onChange={e => setAdminEmail(e.target.value)}
                     placeholder="admin@family.com"
-                    className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
+                    className="w-full px-3 py-2 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-[#2D1A1E] outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-medium text-[#81796D] mb-1">Mobile Number *</label>
+                  <label className="block font-medium text-[#6E5056] mb-1">Mobile Number *</label>
                   <input
                     type="tel"
                     value={adminPhone}
                     onChange={e => setAdminPhone(e.target.value)}
                     placeholder="+91 98200 11223"
-                    className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
+                    className="w-full px-3 py-2 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-[#2D1A1E] outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-medium text-[#81796D] mb-1">Role</label>
+                  <label className="block font-medium text-[#6E5056] mb-1">Role</label>
                   <select
                     value={adminRole}
                     onChange={e => setAdminRole(e.target.value as UserRole)}
-                    className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
+                    className="w-full px-3 py-2 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-[#2D1A1E] outline-none"
                   >
                     {isOwner && <option value="owner">Owner (Full Privilege)</option>}
-                    <option value="admin">Administrator (RSVP & Events)</option>
-                    <option value="event_manager">Event Manager (Events & Check-in)</option>
+                    <option value="admin">Administrator (RSVP &amp; Events)</option>
+                    <option value="event_manager">Event Manager (Events &amp; Check-in)</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block font-medium text-[#81796D] mb-1">Wedding Side</label>
+                  <label className="block font-medium text-[#6E5056] mb-1">Wedding Side</label>
                   <select
                     value={adminSide}
                     onChange={e => setAdminSide(e.target.value as FamilySide)}
-                    className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[#282622] outline-none"
+                    className="w-full px-3 py-2 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-[#2D1A1E] outline-none"
                   >
                     <option value="bride">Bride&apos;s Family</option>
                     <option value="groom">Groom&apos;s Family</option>
@@ -586,11 +586,11 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-[#E8E1D5]">
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#ECD8C4]">
                 <button
                   type="button"
                   onClick={() => setIsInvitingAdmin(false)}
-                  className="px-4 py-2 border border-[#E8E1D5] rounded-xl text-xs font-medium text-[#81796D]"
+                  className="px-4 py-2 border border-[#ECD8C4] rounded-xl text-xs font-medium text-[#6E5056]"
                 >
                   Cancel
                 </button>
@@ -598,7 +598,7 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
                   type="button"
                   onClick={handleInviteAdmin}
                   disabled={isSubmitting}
-                  className="px-5 py-2 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] disabled:opacity-60 rounded-xl text-xs font-medium"
+                  className="px-5 py-2 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold"
                 >
                   {isSubmitting ? 'Adding...' : 'Add Administrator'}
                 </button>
@@ -607,48 +607,48 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
           )}
 
           {/* Admins Table */}
-          <div className="bg-white rounded-2xl border border-[#E8E1D5] shadow-xs overflow-hidden">
+          <div className="bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#FAF8F3] text-[#81796D] border-b border-[#E8E1D5] uppercase tracking-wider text-[11px]">
+                <thead className="bg-[#FDF0EB] text-[#6E5056] border-b border-[#ECD8C4] uppercase tracking-wider text-[11px]">
                   <tr>
-                    <th className="py-3 px-4 font-medium">Administrator</th>
-                    <th className="py-3 px-4 font-medium">Contact</th>
-                    <th className="py-3 px-4 font-medium">Role</th>
-                    <th className="py-3 px-4 font-medium">Side</th>
-                    <th className="py-3 px-4 font-medium">Status</th>
-                    <th className="py-3 px-4 font-medium text-right">Actions</th>
+                    <th className="py-3 px-4 font-semibold">Administrator</th>
+                    <th className="py-3 px-4 font-semibold">Contact</th>
+                    <th className="py-3 px-4 font-semibold">Role</th>
+                    <th className="py-3 px-4 font-semibold">Side</th>
+                    <th className="py-3 px-4 font-semibold">Status</th>
+                    <th className="py-3 px-4 font-semibold text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E8E1D5]">
+                <tbody className="divide-y divide-[#ECD8C4]">
                   {filteredAdmins.map(admin => {
                     const isConfirming = confirmDeleteMemberId === admin.id;
                     const canModifyRow = admin.role !== 'owner' && (isOwner || currentUserRole === 'admin');
                     return (
-                      <tr key={admin.id} className="hover:bg-[#FAF8F3]/50 transition-colors">
-                        <td className="py-3.5 px-4 font-medium text-[#282622]">
+                      <tr key={admin.id} className="hover:bg-[#FFF5E6]/70 transition-colors">
+                        <td className="py-3.5 px-4 font-medium text-[#3B1620]">
                           <p className="font-serif text-sm font-semibold">{admin.name}</p>
                         </td>
-                        <td className="py-3.5 px-4 text-[#81796D] font-mono tabular-nums">
+                        <td className="py-3.5 px-4 text-[#6E5056] font-mono tabular-nums">
                           <div>{admin.phone || '-'}</div>
-                          {admin.email && <div className="text-[10px] font-sans text-[#81796D]">{admin.email}</div>}
+                          {admin.email && <div className="text-[10px] font-sans text-[#6E5056]">{admin.email}</div>}
                         </td>
                         <td className="py-3.5 px-4">
                           <span
                             className={`px-2.5 py-1 rounded-md text-[10px] uppercase tracking-wider font-semibold border ${
                               admin.role === 'owner'
-                                ? 'bg-[#B69A69]/15 text-[#8a7246] border-[#B69A69]/30'
-                                : 'bg-slate-100 text-slate-800 border-slate-200'
+                                ? 'bg-[#F4A51C]/18 text-[#781B32] border-[#C99A45]/45'
+                                : 'bg-[#FDF0EB] text-[#781B32] border-[#ECD8C4]'
                             }`}
                           >
                             {admin.role}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 capitalize text-[#81796D]">
+                        <td className="py-3.5 px-4 capitalize text-[#6E5056]">
                           {admin.side}&apos;s Side
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className="text-[#83977B] font-medium flex items-center gap-1">
+                          <span className="text-[#477A50] font-medium flex items-center gap-1">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             <span>Active</span>
                           </span>
@@ -659,7 +659,7 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
                               <button
                                 type="button"
                                 onClick={() => handleChangeRole(admin.id, admin.role)}
-                                className="px-2 py-1 bg-white border border-[#E8E1D5] hover:border-[#B69A69] rounded-lg text-[11px] font-medium text-[#282622] transition-colors"
+                                className="px-2 py-1 bg-[#FFFDF9] border border-[#ECD8C4] hover:border-[#C62828] rounded-lg text-[11px] font-medium text-[#3B1620] transition-colors"
                               >
                                 Switch Role
                               </button>
@@ -669,14 +669,14 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
                                   <button
                                     type="button"
                                     onClick={() => handleRemoveMember(admin.id)}
-                                    className="px-2 py-0.5 bg-red-600 text-white rounded text-[10px]"
+                                    className="px-2 py-0.5 bg-[#C62828] text-[#FFFDF9] rounded text-[10px]"
                                   >
                                     Remove
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteMemberId(null)}
-                                    className="px-1.5 py-0.5 border border-[#E8E1D5] rounded text-[10px]"
+                                    className="px-1.5 py-0.5 border border-[#ECD8C4] rounded text-[10px]"
                                   >
                                     Cancel
                                   </button>
@@ -685,7 +685,7 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteMemberId(admin.id)}
-                                  className="p-1 text-[#81796D] hover:text-red-600 transition-colors"
+                                  className="p-1 text-[#6E5056] hover:text-[#C62828] transition-colors"
                                   title="Remove administrator"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -693,7 +693,7 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
                               )}
                             </>
                           ) : (
-                            <span className="text-[11px] text-[#81796D]">Primary Owner</span>
+                            <span className="text-[11px] text-[#6E5056]">Primary Owner</span>
                           )}
                         </td>
                       </tr>
@@ -708,34 +708,34 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
 
       {/* Guest RSVP Inspection Modal */}
       {inspectingGuest && (
-        <div className="fixed inset-0 z-50 bg-[#282622]/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[#FAF8F3] border border-[#E8E1D5] w-full max-w-xl max-h-[85vh] rounded-2xl shadow-xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95">
-            <div className="px-6 py-4 border-b border-[#E8E1D5] bg-white flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-[#3B1620]/65 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-[#FFF5E6] border border-[#ECD8C4] w-full max-w-xl max-h-[85vh] rounded-2xl shadow-xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95">
+            <div className="px-6 py-4 border-b border-[#ECD8C4] bg-[#FFFDF9] flex items-center justify-between">
               <div>
-                <span className="text-[10px] text-[#B69A69] font-semibold uppercase tracking-wider">
+                <span className="text-[10px] text-[#C62828] font-semibold uppercase tracking-wider">
                   Guest RSVP Dossier
                 </span>
-                <h4 className="font-serif text-xl font-semibold text-[#282622]">
+                <h4 className="font-serif text-xl font-semibold text-[#3B1620]">
                   {inspectingGuest.primaryName}
                 </h4>
               </div>
               <button
                 type="button"
                 onClick={() => setInspectingGuest(null)}
-                className="w-7 h-7 rounded-full border border-[#E8E1D5] flex items-center justify-center text-[#81796D] hover:bg-[#FAF8F3]"
+                className="w-7 h-7 rounded-full border border-[#ECD8C4] flex items-center justify-center text-[#6E5056] hover:bg-[#FDF0EB]"
               >
                 &times;
               </button>
             </div>
 
             <div className="p-6 overflow-y-auto space-y-4 text-xs">
-              <div className="p-3 bg-white rounded-xl border border-[#E8E1D5] grid grid-cols-2 gap-2 text-[#81796D]">
-                <div>Phone: <strong className="text-[#282622]">{inspectingGuest.phone}</strong></div>
-                <div>Capacity: <strong className="text-[#282622]">{inspectingGuest.maxAttendees} Guests</strong></div>
+              <div className="p-3 bg-[#FFFDF9] rounded-xl border border-[#ECD8C4] grid grid-cols-2 gap-2 text-[#6E5056]">
+                <div>Phone: <strong className="text-[#3B1620]">{inspectingGuest.phone}</strong></div>
+                <div>Capacity: <strong className="text-[#3B1620]">{inspectingGuest.maxAttendees} Guests</strong></div>
                 <div className="col-span-2">Private Notes: {inspectingGuest.notes || 'None'}</div>
               </div>
 
-              <h5 className="font-serif text-base font-semibold text-[#282622] pt-2">
+              <h5 className="font-serif text-base font-semibold text-[#3B1620] pt-2">
                 Event-by-Event Responses
               </h5>
 
@@ -744,16 +744,16 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
                 .map(evt => {
                   const rsvp = rsvps.find(r => r.guestPartyId === inspectingGuest.id && r.eventId === evt.id);
                   return (
-                    <div key={evt.id} className="p-4 bg-white rounded-xl border border-[#E8E1D5] space-y-2">
+                    <div key={evt.id} className="p-4 bg-[#FFFDF9] rounded-xl border border-[#ECD8C4] space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="font-serif text-sm font-semibold text-[#282622]">{evt.name}</span>
+                        <span className="font-serif text-sm font-semibold text-[#3B1620]">{evt.name}</span>
                         <span
                           className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${
                             rsvp?.status === 'attending'
-                              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                              ? 'bg-[#477A50]/12 text-[#477A50] border border-[#477A50]/30'
                               : rsvp?.status === 'not_attending'
-                              ? 'bg-red-50 text-red-800 border border-red-200'
-                              : 'bg-amber-50 text-amber-800 border border-amber-200'
+                              ? 'bg-[#C62828]/10 text-[#C62828] border border-[#C62828]/25'
+                              : 'bg-[#F4A51C]/15 text-[#781B32] border border-[#F4A51C]/35'
                           }`}
                         >
                           {rsvp?.status === 'attending'
@@ -765,12 +765,12 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
                       </div>
 
                       {rsvp?.status === 'attending' && rsvp.attendees.length > 0 && (
-                        <div className="pt-2 border-t border-[#E8E1D5] space-y-1.5">
-                          <p className="text-[10px] uppercase text-[#81796D] font-medium">Attendee Food Preferences:</p>
+                        <div className="pt-2 border-t border-[#ECD8C4] space-y-1.5">
+                          <p className="text-[10px] uppercase text-[#6E5056] font-medium">Attendee Food Preferences:</p>
                           {rsvp.attendees.map((att, i) => (
-                            <div key={i} className="flex items-center justify-between bg-[#FAF8F3] p-2 rounded-lg">
-                              <span className="font-medium text-[#282622]">{att.name}</span>
-                              <span className="text-[11px] text-[#B69A69] font-medium">
+                            <div key={i} className="flex items-center justify-between bg-[#FFF5E6] p-2 rounded-lg">
+                              <span className="font-medium text-[#3B1620]">{att.name}</span>
+                              <span className="text-[11px] text-[#C62828] font-medium">
                                 {att.foodPreference === 'veg' ? 'Vegetarian' : att.foodPreference === 'non_veg' ? 'Non-Vegetarian' : 'Special Dietary'}
                                 {att.dietaryNotes && ` (${att.dietaryNotes})`}
                               </span>
@@ -783,11 +783,11 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
                 })}
             </div>
 
-            <div className="px-6 py-3 bg-[#F2EDE3] border-t border-[#E8E1D5] flex justify-end">
+            <div className="px-6 py-3 bg-[#FDF0EB] border-t border-[#ECD8C4] flex justify-end">
               <button
                 type="button"
                 onClick={() => setInspectingGuest(null)}
-                className="px-4 py-1.5 bg-[#282622] text-white rounded-xl text-xs"
+                className="px-4 py-1.5 bg-[#C62828] text-[#FFFDF9] rounded-xl text-xs font-semibold"
               >
                 Close Dossier
               </button>

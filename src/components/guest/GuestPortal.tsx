@@ -16,6 +16,7 @@ import {
 } from '../../types/wedding';
 import { weddingStorage } from '../../services/storage';
 import { GuestRSVPModal } from './GuestRSVPModal';
+import { FloralCornerFlourish, JharokhaArchOverlay, MarigoldDivider } from '../common/IndianMotifs';
 
 interface GuestPortalProps {
   weddingId: string;
@@ -99,10 +100,10 @@ export function GuestPortal({
 
   if (isSyncing && !wedding) {
     return (
-      <div className="min-h-screen bg-[#FAF8F3] flex items-center justify-center p-6 text-center">
+      <div className="min-h-screen bg-[#FFF5E6] flex items-center justify-center p-6 text-center">
         <div className="space-y-2">
-          <p className="font-serif text-xl text-[#282622]">Opening Your Wedding Dashboard...</p>
-          <p className="text-xs text-[#81796D]">Fetching celebration schedule and RSVP details</p>
+          <p className="font-serif text-xl text-[#3B1620]">Opening Your Wedding Dashboard...</p>
+          <p className="text-xs text-[#6E5056]">Fetching celebration schedule and RSVP details</p>
         </div>
       </div>
     );
@@ -110,15 +111,15 @@ export function GuestPortal({
 
   if (!wedding || (!isPreviewFromAdmin && !activeGuest)) {
     return (
-      <div className="min-h-screen bg-[#FAF8F3] flex items-center justify-center p-6 text-center">
-        <div className="max-w-md bg-white p-8 rounded-3xl border border-[#E8E1D5] space-y-4 shadow-sm">
-          <div className="w-12 h-12 rounded-2xl bg-[#FAF8F3] border border-[#E8E1D5] text-[#B69A69] flex items-center justify-center mx-auto">
+      <div className="min-h-screen bg-[#FFF5E6] flex items-center justify-center p-6 text-center">
+        <div className="max-w-md bg-[#FFFDF9] p-8 rounded-3xl border border-[#ECD8C4] space-y-4 shadow-sm">
+          <div className="w-12 h-12 rounded-2xl bg-[#FDF0EB] border border-[#ECD8C4] text-[#C62828] flex items-center justify-center mx-auto">
             <ShieldAlert className="w-5 h-5" />
           </div>
-          <h2 className="font-serif text-2xl text-[#282622]">
+          <h2 className="font-serif text-2xl text-[#3B1620]">
             {isPreviewFromAdmin ? 'No Wedding Selected' : 'Guest Access Unavailable'}
           </h2>
-          <p className="text-xs text-[#81796D] leading-relaxed">
+          <p className="text-xs text-[#6E5056] leading-relaxed">
             {isPreviewFromAdmin
               ? 'Select a wedding workspace to preview the Guest Dashboard.'
               : 'You do not currently have an active guest profile for this celebration. Please join through the General Guest Invitation Link shared by the hosts.'}
@@ -127,7 +128,7 @@ export function GuestPortal({
             <button
               type="button"
               onClick={onExitGuestView}
-              className="px-5 py-2.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium"
+              className="px-5 py-2.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold"
             >
               Return to Dashboard
             </button>
@@ -155,17 +156,17 @@ export function GuestPortal({
   const getEventSections = (evtId: string) => weddingStorage.getSections(evtId);
 
   return (
-    <div className="min-h-screen bg-[#FAF8F3] text-[#282622] font-sans pb-16">
+    <div className="min-h-screen bg-[#FFF5E6] text-[#2D1A1E] font-sans pb-16">
       {/* Top Bar */}
-      <div className="bg-white border-b border-[#E8E1D5] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2">
-          <span className="font-serif tracking-widest text-[#B69A69] font-semibold uppercase text-[11px]">
+      <div className="bg-[#FFFDF9] border-b border-[#ECD8C4] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-serif tracking-[0.18em] text-[#C62828] font-semibold uppercase text-[11px]">
             VOWS Guest Dashboard
           </span>
-          <span className="text-[#81796D]">·</span>
-          <span className="text-[#282622] font-medium">{effectiveGuest.primaryName}</span>
+          <span className="text-[#6E5056]">·</span>
+          <span className="text-[#3B1620] font-semibold">{effectiveGuest.primaryName}</span>
           {isPreviewFromAdmin && isSyntheticPreview && (
-            <span className="text-[11px] text-[#81796D] bg-[#FAF8F3] border border-[#E8E1D5] px-2 py-0.5 rounded-md">
+            <span className="text-[11px] text-[#781B32] bg-[#FDF0EB] border border-[#ECD8C4] px-2 py-0.5 rounded-md">
               Preview Mode (No Guests Joined Yet)
             </span>
           )}
@@ -176,7 +177,7 @@ export function GuestPortal({
                 const selected = guestParties.find(g => g.id === e.target.value);
                 if (selected) setActiveGuest(selected);
               }}
-              className="ml-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-lg px-2 py-1 text-[11px] font-medium text-[#282622] outline-none"
+              className="ml-2 bg-[#FFF5E6] border border-[#ECD8C4] rounded-lg px-2 py-1 text-[11px] font-medium text-[#3B1620] outline-none"
             >
               {guestParties.map(g => (
                 <option key={g.id} value={g.id}>
@@ -191,32 +192,36 @@ export function GuestPortal({
           <button
             type="button"
             onClick={onExitGuestView}
-            className="text-[#81796D] hover:text-[#282622] underline text-xs font-medium"
+            className="text-[#781B32] hover:text-[#C62828] underline text-xs font-medium whitespace-nowrap"
           >
             &larr; {isPreviewFromAdmin ? 'Back to Admin Suite' : 'Back to Your Weddings'}
           </button>
         )}
       </div>
 
-      {/* Main Luxury Invitation Hero Frame */}
+      {/* Main Indian Wedding Invitation Hero Frame */}
       <div className="max-w-xl mx-auto px-4 pt-6">
-        <div className="relative rounded-3xl overflow-hidden border border-[#E8E1D5] shadow-xl bg-white text-center">
-          <div className="relative aspect-[16/10] overflow-hidden bg-[#F2EDE3]">
+        <div className="relative rounded-3xl overflow-hidden border border-[#ECD8C4] shadow-xl bg-[#FFFDF9] text-center">
+          <div className="relative aspect-[16/10] overflow-hidden bg-[#781B32]">
             <img
               src={wedding.coverImage}
               alt={wedding.title}
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent flex flex-col justify-end p-6 text-white text-center">
-              <span className="font-serif italic text-sm tracking-widest text-[#FAF8F3]/90">
+            <JharokhaArchOverlay
+              className="absolute inset-x-0 top-0 w-full h-20 opacity-90"
+              strokeColor="#F5C542"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#3B1620]/90 via-[#3B1620]/25 to-transparent flex flex-col justify-end p-6 text-[#FFFDF9] text-center">
+              <span className="font-serif italic text-sm tracking-widest text-[#F5C542]">
                 Together with their families
               </span>
-              <h1 className="font-serif text-3xl sm:text-4xl text-white font-normal mt-1 drop-shadow-sm">
-                {wedding.brideName} & {wedding.groomName}
+              <h1 className="font-serif text-3xl sm:text-4xl text-[#FFFDF9] font-medium mt-1 drop-shadow-sm">
+                {wedding.brideName} &amp; {wedding.groomName}
               </h1>
-              <p className="text-xs text-white/80 mt-1 flex items-center justify-center gap-1.5 font-light">
-                <MapPin className="w-3.5 h-3.5 text-[#B69A69]" />
+              <p className="text-xs text-[#FFF5E6]/90 mt-1 flex items-center justify-center gap-1.5 font-light">
+                <MapPin className="w-3.5 h-3.5 text-[#F5C542]" />
                 <span>{wedding.location}</span>
                 <span>·</span>
                 <span>
@@ -230,29 +235,29 @@ export function GuestPortal({
             </div>
           </div>
 
-          <div className="p-6 bg-white space-y-3">
-            <span className="font-serif tracking-widest text-[#B69A69] text-xs uppercase font-semibold block">
+          <div className="relative p-6 bg-[#FFFDF9] space-y-3">
+            <FloralCornerFlourish position="top-left" className="absolute top-2.5 left-2.5 opacity-70" />
+            <FloralCornerFlourish position="top-right" className="absolute top-2.5 right-2.5 opacity-70" />
+
+            <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs uppercase font-semibold block">
               Cordially Invited
             </span>
-            <h2 className="font-serif text-2xl text-[#282622] font-semibold">
+            <h2 className="font-serif text-2xl text-[#3B1620] font-semibold">
               {effectiveGuest.primaryName}
             </h2>
-            <p className="text-xs text-[#81796D] max-w-md mx-auto leading-relaxed">
+            <MarigoldDivider />
+            <p className="text-xs text-[#6E5056] max-w-md mx-auto leading-relaxed">
               {wedding.story ||
                 'We request the honor of your presence and blessings as we celebrate the auspicious union of our lives.'}
             </p>
-            <div className="pt-2 flex items-center justify-center gap-2 text-[11px] text-[#81796D]">
-              <span className="bg-[#FAF8F3] px-3 py-1 rounded-full border border-[#E8E1D5]">
-                {invitedEvents.length} Celebrations
-              </span>
-              <span>·</span>
-              <span className="bg-[#FAF8F3] px-3 py-1 rounded-full border border-[#E8E1D5]">
-                Up to {effectiveGuest.maxAttendees} Guests Allowed
-              </span>
+            <div className="pt-1 flex flex-wrap items-center justify-center gap-2 text-xs text-[#781B32] font-medium">
+              <span>{invitedEvents.length} Celebrations</span>
+              <span className="text-[#C99A45]">·</span>
+              <span>Up to {effectiveGuest.maxAttendees} Guests Allowed</span>
             </div>
           </div>
 
-          <div className="grid grid-cols-4 border-t border-[#E8E1D5] bg-[#FAF8F3] text-xs font-medium">
+          <div className="grid grid-cols-4 border-t border-[#ECD8C4] bg-[#FDF0EB] text-xs font-medium">
             <button
               type="button"
               onClick={() => {
@@ -261,8 +266,8 @@ export function GuestPortal({
               }}
               className={`py-3 text-center transition-colors border-b-2 ${
                 activeTab === 'details'
-                  ? 'border-[#282622] text-[#282622] bg-white font-semibold'
-                  : 'border-transparent text-[#81796D] hover:text-[#282622]'
+                  ? 'border-[#C62828] text-[#781B32] bg-[#FFFDF9] font-semibold'
+                  : 'border-transparent text-[#6E5056] hover:text-[#3B1620]'
               }`}
             >
               Details
@@ -275,8 +280,8 @@ export function GuestPortal({
               }}
               className={`py-3 text-center transition-colors border-b-2 ${
                 activeTab === 'events'
-                  ? 'border-[#282622] text-[#282622] bg-white font-semibold'
-                  : 'border-transparent text-[#81796D] hover:text-[#282622]'
+                  ? 'border-[#C62828] text-[#781B32] bg-[#FFFDF9] font-semibold'
+                  : 'border-transparent text-[#6E5056] hover:text-[#3B1620]'
               }`}
             >
               Functions
@@ -289,8 +294,8 @@ export function GuestPortal({
               }}
               className={`py-3 text-center transition-colors border-b-2 ${
                 activeTab === 'announcements'
-                  ? 'border-[#282622] text-[#282622] bg-white font-semibold'
-                  : 'border-transparent text-[#81796D] hover:text-[#282622]'
+                  ? 'border-[#C62828] text-[#781B32] bg-[#FFFDF9] font-semibold'
+                  : 'border-transparent text-[#6E5056] hover:text-[#3B1620]'
               }`}
             >
               Updates
@@ -303,8 +308,8 @@ export function GuestPortal({
               }}
               className={`py-3 text-center transition-colors border-b-2 ${
                 activeTab === 'rsvp'
-                  ? 'border-[#282622] text-[#282622] bg-white font-semibold'
-                  : 'border-transparent text-[#B69A69] hover:text-[#282622] font-semibold'
+                  ? 'border-[#C62828] text-[#781B32] bg-[#FFFDF9] font-semibold'
+                  : 'border-transparent text-[#C62828] hover:text-[#781B32] font-semibold'
               }`}
             >
               My RSVP
@@ -315,31 +320,31 @@ export function GuestPortal({
         {/* ================= TAB 1: WEDDING DETAILS ================= */}
         {activeTab === 'details' && (
           <div className="mt-6 space-y-4 animate-in fade-in duration-150">
-            <div className="p-5 bg-white rounded-2xl border border-[#E8E1D5] shadow-xs space-y-3">
+            <div className="p-5 bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] shadow-xs space-y-3">
               <div>
-                <h3 className="font-serif text-lg font-semibold text-[#282622]">
-                  Attendance & Food Preferences
+                <h3 className="font-serif text-lg font-semibold text-[#3B1620]">
+                  Attendance &amp; Food Preferences
                 </h3>
-                <p className="text-xs text-[#81796D]">
+                <p className="text-xs text-[#6E5056]">
                   Kindly confirm your attendance and dietary choices to assist our culinary team.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveTab('rsvp')}
-                className="w-full py-2.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium transition-colors flex items-center justify-center gap-2 shadow-xs"
+                className="w-full py-2.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-2 shadow-xs"
               >
                 <span>Submit / Edit Your Household RSVP</span>
-                <ChevronRight className="w-4 h-4 text-[#B69A69]" />
+                <ChevronRight className="w-4 h-4 text-[#F5C542]" />
               </button>
             </div>
 
-            <div className="p-5 bg-white rounded-2xl border border-[#E8E1D5] shadow-xs space-y-3">
-              <h3 className="font-serif text-lg font-semibold text-[#282622]">
+            <div className="p-5 bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] shadow-xs space-y-3">
+              <h3 className="font-serif text-lg font-semibold text-[#3B1620]">
                 Celebrations Schedule ({invitedEvents.length})
               </h3>
               {invitedEvents.length === 0 ? (
-                <p className="text-xs text-[#81796D] py-3">
+                <p className="text-xs text-[#6E5056] py-3">
                   Event schedules are being curated by the hosts and will appear here shortly.
                 </p>
               ) : (
@@ -355,20 +360,20 @@ export function GuestPortal({
                           setSelectedEventDetail(evt);
                           setActiveTab('events');
                         }}
-                        className="p-3 bg-[#FAF8F3] rounded-xl border border-[#E8E1D5] hover:border-[#B69A69] transition-all cursor-pointer flex items-center justify-between"
+                        className="p-3 bg-[#FFF5E6] rounded-xl border border-[#ECD8C4] hover:border-[#C62828]/50 transition-all cursor-pointer flex items-center justify-between"
                       >
                         <div className="flex items-center gap-3">
                           <img
                             src={evt.coverImage}
                             alt={evt.name}
                             referrerPolicy="no-referrer"
-                            className="w-12 h-12 rounded-lg object-cover border border-[#E8E1D5]"
+                            className="w-12 h-12 rounded-lg object-cover border border-[#ECD8C4]"
                           />
                           <div>
-                            <p className="font-serif text-sm font-semibold text-[#282622]">
+                            <p className="font-serif text-sm font-semibold text-[#3B1620]">
                               {evt.name}
                             </p>
-                            <p className="text-[11px] text-[#81796D]">
+                            <p className="text-[11px] text-[#6E5056]">
                               {evt.startTime} · {evt.venueName}
                             </p>
                           </div>
@@ -377,10 +382,10 @@ export function GuestPortal({
                         <span
                           className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${
                             rsvp?.status === 'attending'
-                              ? 'bg-emerald-100 text-emerald-800'
+                              ? 'bg-[#477A50]/15 text-[#477A50]'
                               : rsvp?.status === 'not_attending'
-                              ? 'bg-red-100 text-red-800'
-                              : 'bg-amber-100 text-amber-800'
+                              ? 'bg-[#C62828]/15 text-[#C62828]'
+                              : 'bg-[#F4A51C]/20 text-[#781B32]'
                           }`}
                         >
                           {rsvp?.status === 'attending'
@@ -402,48 +407,52 @@ export function GuestPortal({
         {activeTab === 'events' && (
           <div className="mt-6 space-y-4 animate-in fade-in duration-150">
             {selectedEventDetail ? (
-              <div className="bg-white rounded-3xl border border-[#E8E1D5] shadow-xs overflow-hidden space-y-5 p-6">
+              <div className="bg-[#FFFDF9] rounded-3xl border border-[#ECD8C4] shadow-xs overflow-hidden space-y-5 p-6">
                 <button
                   type="button"
                   onClick={() => setSelectedEventDetail(null)}
-                  className="text-xs text-[#81796D] hover:text-[#282622] font-medium"
+                  className="text-xs text-[#781B32] hover:text-[#C62828] font-medium"
                 >
                   &larr; View All Invited Functions
                 </button>
 
-                <div className="relative aspect-[16/9] rounded-2xl overflow-hidden bg-[#F2EDE3]">
+                <div className="relative aspect-[16/9] rounded-2xl overflow-hidden bg-[#781B32]">
                   <img
                     src={selectedEventDetail.coverImage}
                     alt={selectedEventDetail.name}
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-5 text-white">
-                    <span className="text-[10px] uppercase font-semibold text-[#B69A69]">
+                  <JharokhaArchOverlay
+                    className="absolute inset-x-0 top-0 w-full h-16 opacity-85"
+                    strokeColor="#F5C542"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#3B1620]/90 via-[#3B1620]/20 to-transparent flex flex-col justify-end p-5 text-[#FFFDF9]">
+                    <span className="text-[10px] uppercase font-semibold text-[#F5C542] tracking-wider">
                       {selectedEventDetail.type.toUpperCase()} CELEBRATION
                     </span>
-                    <h3 className="font-serif text-2xl font-normal text-white">
+                    <h3 className="font-serif text-2xl font-medium text-[#FFFDF9]">
                       {selectedEventDetail.name}
                     </h3>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div className="p-3 bg-[#FAF8F3] rounded-xl border border-[#E8E1D5]">
-                    <span className="text-[#81796D] text-[10px] uppercase">Date & Timing</span>
-                    <p className="font-semibold text-[#282622] mt-0.5">
+                  <div className="p-3 bg-[#FFF5E6] rounded-xl border border-[#ECD8C4]">
+                    <span className="text-[#6E5056] text-[10px] uppercase">Date &amp; Timing</span>
+                    <p className="font-semibold text-[#3B1620] mt-0.5">
                       {selectedEventDetail.startTime} – {selectedEventDetail.endTime}
                     </p>
-                    <p className="text-[#81796D]">
+                    <p className="text-[#6E5056]">
                       {new Date(selectedEventDetail.date).toLocaleDateString('en-US', {
                         month: 'short',
                         day: 'numeric',
                       })}
                     </p>
                   </div>
-                  <div className="p-3 bg-[#FAF8F3] rounded-xl border border-[#E8E1D5]">
-                    <span className="text-[#81796D] text-[10px] uppercase">Venue</span>
-                    <p className="font-semibold text-[#282622] truncate mt-0.5">
+                  <div className="p-3 bg-[#FFF5E6] rounded-xl border border-[#ECD8C4]">
+                    <span className="text-[#6E5056] text-[10px] uppercase">Venue</span>
+                    <p className="font-semibold text-[#3B1620] truncate mt-0.5">
                       {selectedEventDetail.venueName}
                     </p>
                     {selectedEventDetail.mapUrl && (
@@ -451,7 +460,7 @@ export function GuestPortal({
                         href={selectedEventDetail.mapUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-[#B69A69] text-[11px] underline inline-flex items-center gap-1"
+                        className="text-[#C62828] text-[11px] underline inline-flex items-center gap-1"
                       >
                         <span>Map Directions</span>
                         <ExternalLink className="w-2.5 h-2.5" />
@@ -461,14 +470,14 @@ export function GuestPortal({
                 </div>
 
                 {selectedEventDetail.dressCode && (
-                  <div className="p-4 bg-[#FAF8F3] rounded-2xl border border-[#E8E1D5] space-y-1">
-                    <div className="flex items-center gap-1.5 text-[#B69A69]">
+                  <div className="p-4 bg-[#FDF0EB] rounded-2xl border border-[#ECD8C4] space-y-1">
+                    <div className="flex items-center gap-1.5 text-[#D93672]">
                       <Shirt className="w-3.5 h-3.5" />
-                      <span className="font-serif text-sm font-semibold text-[#282622]">
-                        Dress Code & Palette
+                      <span className="font-serif text-sm font-semibold text-[#3B1620]">
+                        Dress Code &amp; Palette
                       </span>
                     </div>
-                    <p className="text-xs text-[#81796D] leading-relaxed">
+                    <p className="text-xs text-[#6E5056] leading-relaxed">
                       {selectedEventDetail.dressCode}
                     </p>
                   </div>
@@ -477,12 +486,12 @@ export function GuestPortal({
                 {getEventSections(selectedEventDetail.id).map(sec => (
                   <div
                     key={sec.id}
-                    className="p-4 bg-[#FAF8F3] rounded-2xl border border-[#E8E1D5] space-y-1 text-xs"
+                    className="p-4 bg-[#FFF5E6] rounded-2xl border border-[#ECD8C4] space-y-1 text-xs"
                   >
-                    <h4 className="font-serif text-base font-semibold text-[#282622]">
+                    <h4 className="font-serif text-base font-semibold text-[#3B1620]">
                       {sec.title}
                     </h4>
-                    <p className="text-[#81796D] whitespace-pre-line leading-relaxed">
+                    <p className="text-[#6E5056] whitespace-pre-line leading-relaxed">
                       {sec.content}
                     </p>
                   </div>
@@ -492,14 +501,14 @@ export function GuestPortal({
                   <button
                     type="button"
                     onClick={() => setRsvpEvent(selectedEventDetail)}
-                    className="w-full py-2.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium transition-colors"
+                    className="w-full py-2.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors"
                   >
                     Submit RSVP for This Event
                   </button>
                 )}
               </div>
             ) : invitedEvents.length === 0 ? (
-              <div className="p-10 text-center bg-white rounded-3xl border border-dashed border-[#E8E1D5] text-xs text-[#81796D]">
+              <div className="p-10 text-center bg-[#FFFDF9] rounded-3xl border border-dashed border-[#ECD8C4] text-xs text-[#6E5056]">
                 No published functions are visible yet.
               </div>
             ) : (
@@ -510,24 +519,24 @@ export function GuestPortal({
                 return (
                   <div
                     key={evt.id}
-                    className="p-5 bg-white rounded-3xl border border-[#E8E1D5] shadow-xs space-y-4"
+                    className="p-5 bg-[#FFFDF9] rounded-3xl border border-[#ECD8C4] shadow-xs space-y-4"
                   >
                     <div className="flex items-start justify-between gap-4">
                       <div>
-                        <span className="text-[10px] uppercase font-semibold text-[#B69A69] tracking-wider">
+                        <span className="text-[10px] uppercase font-semibold text-[#C62828] tracking-wider">
                           {evt.type.toUpperCase()} RITUAL
                         </span>
-                        <h4 className="font-serif text-xl font-semibold text-[#282622] mt-0.5">
+                        <h4 className="font-serif text-xl font-semibold text-[#3B1620] mt-0.5">
                           {evt.name}
                         </h4>
-                        <div className="flex items-center gap-3 text-xs text-[#81796D] mt-1">
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-[#6E5056] mt-1">
                           <span className="flex items-center gap-1">
-                            <Clock className="w-3 h-3 text-[#B69A69]" />
+                            <Clock className="w-3 h-3 text-[#F4A51C]" />
                             {evt.startTime}
                           </span>
                           <span>·</span>
                           <span className="flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-[#B69A69]" />
+                            <MapPin className="w-3 h-3 text-[#C62828]" />
                             {evt.venueName}
                           </span>
                         </div>
@@ -537,21 +546,21 @@ export function GuestPortal({
                         src={evt.coverImage}
                         alt={evt.name}
                         referrerPolicy="no-referrer"
-                        className="w-16 h-16 rounded-xl object-cover border border-[#E8E1D5]"
+                        className="w-16 h-16 rounded-xl object-cover border border-[#ECD8C4]"
                       />
                     </div>
 
                     {evt.dressCode && (
-                      <p className="text-xs text-[#81796D] bg-[#FAF8F3] p-2.5 rounded-xl border border-[#E8E1D5]">
-                        <strong className="text-[#282622]">Dress Code:</strong> {evt.dressCode}
+                      <p className="text-xs text-[#6E5056] bg-[#FDF0EB] p-2.5 rounded-xl border border-[#ECD8C4]">
+                        <strong className="text-[#3B1620]">Dress Code:</strong> {evt.dressCode}
                       </p>
                     )}
 
-                    <div className="flex items-center justify-between pt-2 border-t border-[#E8E1D5]">
+                    <div className="flex items-center justify-between pt-2 border-t border-[#ECD8C4]">
                       <button
                         type="button"
                         onClick={() => setSelectedEventDetail(evt)}
-                        className="text-xs text-[#81796D] hover:text-[#282622] font-medium"
+                        className="text-xs text-[#781B32] hover:text-[#C62828] font-medium"
                       >
                         View Full Schedule &rarr;
                       </button>
@@ -560,7 +569,7 @@ export function GuestPortal({
                         <button
                           type="button"
                           onClick={() => setRsvpEvent(evt)}
-                          className="py-1.5 px-3.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium"
+                          className="py-1.5 px-3.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold"
                         >
                           {rsvp ? 'Edit RSVP' : 'Submit RSVP'}
                         </button>
@@ -577,7 +586,7 @@ export function GuestPortal({
         {activeTab === 'announcements' && (
           <div className="mt-6 space-y-4 animate-in fade-in duration-150">
             {announcements.length === 0 ? (
-              <div className="p-10 text-center bg-white rounded-3xl border border-dashed border-[#E8E1D5] text-xs text-[#81796D]">
+              <div className="p-10 text-center bg-[#FFFDF9] rounded-3xl border border-dashed border-[#ECD8C4] text-xs text-[#6E5056]">
                 No announcements published yet.
               </div>
             ) : (
@@ -586,23 +595,23 @@ export function GuestPortal({
                   key={ann.id}
                   className={`p-5 rounded-3xl border shadow-xs space-y-2 ${
                     ann.priority === 'pinned'
-                      ? 'bg-amber-50/50 border-[#B69A69]'
-                      : 'bg-white border-[#E8E1D5]'
+                      ? 'bg-[#FDF0EB] border-[#F4A51C]/60'
+                      : 'bg-[#FFFDF9] border-[#ECD8C4]'
                   }`}
                 >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-serif tracking-widest text-[#B69A69] text-[10px] font-semibold uppercase">
+                    <span className="font-serif tracking-[0.18em] text-[#C62828] text-[10px] font-semibold uppercase">
                       {ann.priority === 'pinned' ? 'Pinned Announcement' : 'Wedding Broadcast'}
                     </span>
-                    <span className="text-[10px] text-[#81796D]">
+                    <span className="text-[10px] text-[#6E5056]">
                       {new Date(ann.createdAt).toLocaleDateString('en-US', {
                         month: 'short',
                         day: 'numeric',
                       })}
                     </span>
                   </div>
-                  <h4 className="font-serif text-lg font-semibold text-[#282622]">{ann.title}</h4>
-                  <p className="text-xs text-[#81796D] leading-relaxed whitespace-pre-line">
+                  <h4 className="font-serif text-lg font-semibold text-[#3B1620]">{ann.title}</h4>
+                  <p className="text-xs text-[#6E5056] leading-relaxed whitespace-pre-line">
                     {ann.message}
                   </p>
                 </div>
@@ -614,14 +623,14 @@ export function GuestPortal({
         {/* ================= TAB 4: MY RSVP ================= */}
         {activeTab === 'rsvp' && (
           <div className="mt-6 space-y-4 animate-in fade-in duration-150">
-            <div className="p-5 bg-white rounded-3xl border border-[#E8E1D5] shadow-xs space-y-2">
-              <span className="font-serif tracking-widest text-[#B69A69] text-[10px] font-semibold uppercase block">
+            <div className="p-5 bg-[#FFFDF9] rounded-3xl border border-[#ECD8C4] shadow-xs space-y-2">
+              <span className="font-serif tracking-[0.18em] text-[#C62828] text-[10px] font-semibold uppercase block">
                 Household Attendance Roster
               </span>
-              <h3 className="font-serif text-2xl font-semibold text-[#282622]">
+              <h3 className="font-serif text-2xl font-semibold text-[#3B1620]">
                 {effectiveGuest.primaryName}
               </h3>
-              <p className="text-xs text-[#81796D]">
+              <p className="text-xs text-[#6E5056]">
                 {isSyntheticPreview
                   ? 'Preview mode: share your General Guest Invitation Link from Invitations & Links so guests can register and submit live RSVPs.'
                   : 'Manage your attendance and culinary preferences for each celebration. Changes update live for the couple.'}
@@ -636,14 +645,14 @@ export function GuestPortal({
                 return (
                   <div
                     key={evt.id}
-                    className="p-5 bg-white rounded-3xl border border-[#E8E1D5] shadow-xs space-y-3"
+                    className="p-5 bg-[#FFFDF9] rounded-3xl border border-[#ECD8C4] shadow-xs space-y-3"
                   >
                     <div className="flex items-start justify-between">
                       <div>
-                        <h4 className="font-serif text-lg font-semibold text-[#282622]">
+                        <h4 className="font-serif text-lg font-semibold text-[#3B1620]">
                           {evt.name}
                         </h4>
-                        <p className="text-xs text-[#81796D]">
+                        <p className="text-xs text-[#6E5056]">
                           {evt.startTime} · {evt.venueName}
                         </p>
                       </div>
@@ -651,10 +660,10 @@ export function GuestPortal({
                       <span
                         className={`text-[10px] font-semibold px-2.5 py-1 rounded-md border ${
                           rsvp?.status === 'attending'
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            ? 'bg-[#477A50]/12 text-[#477A50] border-[#477A50]/30'
                             : rsvp?.status === 'not_attending'
-                            ? 'bg-red-50 text-red-800 border-red-200'
-                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                            ? 'bg-[#C62828]/10 text-[#C62828] border-[#C62828]/25'
+                            : 'bg-[#F4A51C]/15 text-[#781B32] border-[#F4A51C]/35'
                         }`}
                       >
                         {rsvp?.status === 'attending'
@@ -666,14 +675,14 @@ export function GuestPortal({
                     </div>
 
                     {rsvp?.status === 'attending' && rsvp.attendees.length > 0 && (
-                      <div className="p-3 bg-[#FAF8F3] rounded-xl border border-[#E8E1D5] space-y-1.5 text-xs">
-                        <p className="text-[10px] uppercase tracking-wider text-[#81796D] font-medium">
+                      <div className="p-3 bg-[#FFF5E6] rounded-xl border border-[#ECD8C4] space-y-1.5 text-xs">
+                        <p className="text-[10px] uppercase tracking-wider text-[#6E5056] font-medium">
                           Registered Attendees:
                         </p>
                         {rsvp.attendees.map((att, i) => (
                           <div key={i} className="flex items-center justify-between">
-                            <span className="font-medium text-[#282622]">{att.name}</span>
-                            <span className="text-[#81796D] text-[11px]">
+                            <span className="font-medium text-[#3B1620]">{att.name}</span>
+                            <span className="text-[#6E5056] text-[11px]">
                               {att.foodPreference === 'veg'
                                 ? 'Vegetarian'
                                 : att.foodPreference === 'non_veg'
@@ -690,7 +699,7 @@ export function GuestPortal({
                       <button
                         type="button"
                         onClick={() => setRsvpEvent(evt)}
-                        className="w-full py-2 bg-[#FAF8F3] hover:bg-[#F2EDE3] border border-[#E8E1D5] rounded-xl text-xs font-medium text-[#282622] transition-colors"
+                        className="w-full py-2 bg-[#FDF0EB] hover:bg-[#F9E8D9] border border-[#ECD8C4] rounded-xl text-xs font-semibold text-[#781B32] transition-colors"
                       >
                         {rsvp ? 'Edit RSVP & Meal Preferences' : 'Submit RSVP'}
                       </button>

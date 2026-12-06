@@ -857,15 +857,16 @@ class WeddingStorageService {
   public getCoverForEventType(type: EventType): string {
     switch (type) {
       case 'haldi':
+        return '/src/assets/images/haldi_courtyard_cover_1796476583901.jpg';
       case 'mehendi':
-        return '/src/assets/images/event_haldi_cover_1794475511032.jpg';
       case 'sangeet':
-        return '/src/assets/images/event_sangeet_cover_1794475512146.jpg';
+        return '/src/assets/images/sangeet_mehendi_cover_1796476584292.jpg';
       case 'reception':
-        return '/src/assets/images/event_reception_cover_1794475512071.jpg';
+        return '/src/assets/images/indian_reception_cover_1796476583754.jpg';
       case 'wedding':
+        return '/src/assets/images/hindu_pheras_ceremony_1796476582967.jpg';
       default:
-        return '/src/assets/images/vows_hero_wedding_1794475510365.jpg';
+        return '/src/assets/images/indian_mandap_hero_1796476584319.jpg';
     }
   }
 

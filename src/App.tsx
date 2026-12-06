@@ -169,7 +169,7 @@ export default function App() {
   // Dedicated Public Invitation Landing Flow (?guest_invite= or ?admin_invite=)
   if (inviteLanding) {
     return (
-      <div className="min-h-screen bg-[#FAF8F3] text-[#282622] flex flex-col font-sans selection:bg-[#B69A69]/20 selection:text-[#282622]">
+      <div className="min-h-screen bg-[#FFF5E6] text-[#2D1A1E] flex flex-col font-sans selection:bg-[#C62828]/15 selection:text-[#3B1620]">
         <InvitationLandingPage
           token={inviteLanding.token}
           inviteMode={inviteLanding.mode}
@@ -182,7 +182,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF8F3] text-[#282622] flex flex-col font-sans selection:bg-[#B69A69]/20 selection:text-[#282622]">
+    <div className="min-h-screen bg-[#FFF5E6] text-[#2D1A1E] flex flex-col font-sans selection:bg-[#C62828]/15 selection:text-[#3B1620]">
       {/* Header for Entry / Landing */}
       {currentView === 'entry' && (
         <Header

@@ -82,13 +82,13 @@ export function AdminWorkspace({
 
   if (!wedding) {
     return (
-      <div className="min-h-screen bg-[#FAF8F3] flex items-center justify-center p-6 text-center">
+      <div className="min-h-screen bg-[#FFF5E6] flex items-center justify-center p-6 text-center">
         <div className="space-y-4">
-          <h2 className="font-serif text-2xl text-[#282622]">Wedding Workspace Not Found</h2>
+          <h2 className="font-serif text-2xl text-[#3B1620]">Wedding Workspace Not Found</h2>
           <button
             type="button"
             onClick={onBackToDashboard}
-            className="px-4 py-2 bg-[#282622] text-[#FAF8F3] rounded-xl text-xs"
+            className="px-4 py-2 bg-[#C62828] text-[#FFFDF9] rounded-xl text-xs font-semibold"
           >
             Return to Couple Hub
           </button>
@@ -99,19 +99,19 @@ export function AdminWorkspace({
 
   if (userRole === 'guest' || !userRole) {
     return (
-      <div className="min-h-screen bg-[#FAF8F3] flex items-center justify-center p-6 text-center">
-        <div className="max-w-md bg-white p-8 rounded-3xl border border-[#E8E1D5] space-y-4 shadow-sm">
-          <div className="w-12 h-12 rounded-2xl bg-[#FAF8F3] border border-[#E8E1D5] text-[#B69A69] flex items-center justify-center mx-auto">
+      <div className="min-h-screen bg-[#FFF5E6] flex items-center justify-center p-6 text-center">
+        <div className="max-w-md bg-[#FFFDF9] p-8 rounded-3xl border border-[#ECD8C4] space-y-4 shadow-sm">
+          <div className="w-12 h-12 rounded-2xl bg-[#FDF0EB] border border-[#ECD8C4] text-[#C62828] flex items-center justify-center mx-auto">
             <Lock className="w-5 h-5" />
           </div>
-          <h2 className="font-serif text-2xl text-[#282622]">Administrator Access Required</h2>
-          <p className="text-xs text-[#81796D] leading-relaxed">
+          <h2 className="font-serif text-2xl text-[#3B1620]">Administrator Access Required</h2>
+          <p className="text-xs text-[#6E5056] leading-relaxed">
             Your account is registered as a Guest for this celebration. Guests can view schedules and submit RSVPs from the Guest Dashboard.
           </p>
           <button
             type="button"
             onClick={onBackToDashboard}
-            className="px-5 py-2.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium"
+            className="px-5 py-2.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold"
           >
             Return to Your Weddings
           </button>
@@ -137,15 +137,16 @@ export function AdminWorkspace({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F3] flex flex-col font-sans">
+    <div className="min-h-screen bg-[#FFF5E6] flex flex-col font-sans text-[#2D1A1E]">
       {/* Top Header */}
-      <header className="sticky top-0 z-30 bg-white border-b border-[#E8E1D5] px-6 py-3.5 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-30 bg-[#FFFDF9] border-b border-[#ECD8C4] px-6 py-3.5 flex items-center justify-between gap-4">
         {/* Left: Mobile menu toggle + Wedding selector */}
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="md:hidden p-1.5 rounded-lg border border-[#E8E1D5] text-[#81796D]"
+            className="md:hidden p-1.5 rounded-lg border border-[#ECD8C4] text-[#6E5056]"
+            aria-label="Toggle workspace navigation"
           >
             {isMobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
@@ -155,28 +156,28 @@ export function AdminWorkspace({
             <button
               type="button"
               onClick={() => setIsWeddingDropdownOpen(!isWeddingDropdownOpen)}
-              className="flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-[#FAF8F3] border border-transparent hover:border-[#E8E1D5] transition-colors text-left"
+              className="flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-[#FDF0EB] border border-transparent hover:border-[#ECD8C4] transition-colors text-left"
             >
               <img
                 src={wedding.coverImage}
                 alt={wedding.title}
                 referrerPolicy="no-referrer"
-                className="w-8 h-8 rounded-lg object-cover border border-[#E8E1D5]"
+                className="w-8 h-8 rounded-lg object-cover border border-[#ECD8C4]"
               />
               <div className="hidden sm:block">
-                <p className="font-serif text-sm font-semibold text-[#282622] leading-tight">
-                  {wedding.brideName} & {wedding.groomName}
+                <p className="font-serif text-sm font-semibold text-[#3B1620] leading-tight">
+                  {wedding.brideName} &amp; {wedding.groomName}
                 </p>
-                <p className="text-[10px] text-[#81796D] truncate max-w-[160px]">
+                <p className="text-[10px] text-[#6E5056] truncate max-w-[160px]">
                   {wedding.location}
                 </p>
               </div>
-              <ChevronDown className="w-3.5 h-3.5 text-[#81796D]" />
+              <ChevronDown className="w-3.5 h-3.5 text-[#6E5056]" />
             </button>
 
             {isWeddingDropdownOpen && (
-              <div className="absolute left-0 mt-2 w-72 bg-white rounded-2xl border border-[#E8E1D5] shadow-xl py-2 z-50 animate-in fade-in zoom-in-95">
-                <div className="px-3 py-1.5 text-[10px] uppercase tracking-wider text-[#81796D] font-medium border-b border-[#E8E1D5]">
+              <div className="absolute left-0 mt-2 w-72 bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] shadow-xl py-2 z-50 animate-in fade-in zoom-in-95">
+                <div className="px-3 py-1.5 text-[10px] uppercase tracking-wider text-[#6E5056] font-medium border-b border-[#ECD8C4]">
                   Switch Active Wedding
                 </div>
                 {allWeddings.map(w => (
@@ -187,23 +188,23 @@ export function AdminWorkspace({
                       onSwitchWedding(w.id);
                       setIsWeddingDropdownOpen(false);
                     }}
-                    className={`w-full px-3 py-2 text-left flex items-center gap-2.5 hover:bg-[#FAF8F3] transition-colors ${
+                    className={`w-full px-3 py-2 text-left flex items-center gap-2.5 hover:bg-[#FDF0EB] transition-colors ${
                       w.id === wedding.id
-                        ? 'bg-[#FAF8F3] font-medium text-[#B69A69]'
-                        : 'text-[#282622]'
+                        ? 'bg-[#FDF0EB] font-semibold text-[#C62828]'
+                        : 'text-[#3B1620]'
                     }`}
                   >
                     <img
                       src={w.coverImage}
                       alt={w.title}
                       referrerPolicy="no-referrer"
-                      className="w-7 h-7 rounded-md object-cover"
+                      className="w-7 h-7 rounded-md object-cover border border-[#ECD8C4]"
                     />
                     <div className="truncate text-xs">
                       <p className="font-medium truncate">
-                        {w.brideName} & {w.groomName}
+                        {w.brideName} &amp; {w.groomName}
                       </p>
-                      <p className="text-[10px] text-[#81796D] truncate">{w.location}</p>
+                      <p className="text-[10px] text-[#6E5056] truncate">{w.location}</p>
                     </div>
                   </button>
                 ))}
@@ -217,17 +218,17 @@ export function AdminWorkspace({
           <button
             type="button"
             onClick={onOpenGuestPortal}
-            className="py-1.5 px-3 bg-[#FAF8F3] hover:bg-[#F2EDE3] border border-[#E8E1D5] text-[#282622] rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap"
+            className="py-1.5 px-3 bg-[#FDF0EB] hover:bg-[#F9E8D9] border border-[#ECD8C4] text-[#781B32] rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap"
             title="Preview Guest Dashboard"
           >
-            <ExternalLink className="w-3.5 h-3.5 text-[#B69A69]" />
+            <ExternalLink className="w-3.5 h-3.5 text-[#D93672]" />
             <span className="hidden sm:inline">Preview Guest Portal</span>
           </button>
 
           <button
             type="button"
             onClick={onBackToDashboard}
-            className="py-1.5 px-3 border border-[#E8E1D5] hover:border-[#282622] text-[#81796D] hover:text-[#282622] rounded-xl text-xs transition-colors flex items-center gap-1.5"
+            className="py-1.5 px-3 border border-[#ECD8C4] hover:border-[#C62828] text-[#6E5056] hover:text-[#C62828] rounded-xl text-xs transition-colors flex items-center gap-1.5 whitespace-nowrap"
             title="Return to Couple Hub"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
@@ -240,17 +241,17 @@ export function AdminWorkspace({
       <div className="flex-1 flex max-w-7xl w-full mx-auto">
         {/* Left Sidebar (Desktop) */}
         <aside
-          className={`fixed md:sticky top-[61px] inset-y-0 left-0 z-20 w-64 bg-white border-r border-[#E8E1D5] p-5 flex flex-col justify-between transition-transform duration-200 md:translate-x-0 ${
+          className={`fixed md:sticky top-[61px] inset-y-0 left-0 z-20 w-64 bg-[#FFFDF9] border-r border-[#ECD8C4] p-5 flex flex-col justify-between transition-transform duration-200 md:translate-x-0 ${
             isMobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full md:shadow-none'
           }`}
           style={{ height: 'calc(100vh - 61px)' }}
         >
           <div className="space-y-6">
             <div className="px-2">
-              <span className="font-serif tracking-widest text-[#B69A69] text-xs uppercase font-medium block">
+              <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs uppercase font-semibold block">
                 VOWS Workspace
               </span>
-              <p className="font-serif text-lg text-[#282622] font-semibold truncate mt-0.5">
+              <p className="font-serif text-lg text-[#3B1620] font-semibold truncate mt-0.5">
                 {wedding.title}
               </p>
             </div>
@@ -266,12 +267,12 @@ export function AdminWorkspace({
                     onClick={() => handleTabClick(item.id)}
                     className={`w-full px-3 py-2.5 rounded-xl text-xs font-medium flex items-center gap-3 transition-colors text-left ${
                       isActive
-                        ? 'bg-[#282622] text-[#FAF8F3] shadow-xs'
-                        : 'text-[#81796D] hover:text-[#282622] hover:bg-[#FAF8F3]'
+                        ? 'bg-[#781B32] text-[#FFFDF9] shadow-xs'
+                        : 'text-[#6E5056] hover:text-[#3B1620] hover:bg-[#FDF0EB]'
                     }`}
                   >
                     <Icon
-                      className={`w-4 h-4 ${isActive ? 'text-[#B69A69]' : 'text-[#81796D]'}`}
+                      className={`w-4 h-4 ${isActive ? 'text-[#F5C542]' : 'text-[#6E5056]'}`}
                     />
                     <span>{item.label}</span>
                   </button>
@@ -281,14 +282,14 @@ export function AdminWorkspace({
           </div>
 
           {/* User Profile + Sign Out in Sidebar */}
-          <div className="pt-4 border-t border-[#E8E1D5] px-2 flex items-center justify-between gap-2 text-xs">
+          <div className="pt-4 border-t border-[#ECD8C4] px-2 flex items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-[#FAF8F3] border border-[#E8E1D5] flex items-center justify-center font-serif text-sm font-semibold text-[#B69A69] shrink-0">
+              <div className="w-8 h-8 rounded-full bg-[#FDF0EB] border border-[#ECD8C4] flex items-center justify-center font-serif text-sm font-semibold text-[#C62828] shrink-0">
                 {currentUser.fullName.charAt(0)}
               </div>
               <div className="truncate">
-                <p className="font-medium text-[#282622] truncate">{currentUser.fullName}</p>
-                <p className="text-[10px] text-[#81796D] truncate">
+                <p className="font-medium text-[#3B1620] truncate">{currentUser.fullName}</p>
+                <p className="text-[10px] text-[#6E5056] truncate">
                   {currentUser.email || currentUser.phone}
                 </p>
               </div>
@@ -297,8 +298,9 @@ export function AdminWorkspace({
             <button
               type="button"
               onClick={onLogout}
-              className="p-1.5 rounded-lg text-[#81796D] hover:text-[#282622] hover:bg-[#FAF8F3] transition-colors shrink-0"
+              className="p-1.5 rounded-lg text-[#6E5056] hover:text-[#C62828] hover:bg-[#FDF0EB] transition-colors shrink-0"
               title="Sign Out"
+              aria-label="Sign Out"
             >
               <LogOut className="w-4 h-4" />
             </button>

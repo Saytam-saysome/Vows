@@ -16,6 +16,7 @@ import {
 import { PublicInvitationPreview, UserProfile, UserRole } from '../../types/wedding';
 import { weddingStorage } from '../../services/storage';
 import { signInWithEmail, signUpWithEmail } from '../../lib/supabase';
+import { FloralCornerFlourish, JharokhaArchOverlay, MarigoldDivider } from '../common/IndianMotifs';
 
 interface InvitationLandingPageProps {
   token: string;
@@ -232,10 +233,10 @@ export function InvitationLandingPage({
 
   if (loadingInvite) {
     return (
-      <div className="min-h-screen bg-[#FAF8F3] flex items-center justify-center p-6 text-center">
+      <div className="min-h-screen bg-[#FFF5E6] flex items-center justify-center p-6 text-center">
         <div className="space-y-2">
-          <p className="font-serif text-2xl text-[#282622]">Opening Wedding Invitation...</p>
-          <p className="text-xs text-[#81796D]">Verifying your invitation link</p>
+          <p className="font-serif text-2xl text-[#3B1620]">Opening Wedding Invitation...</p>
+          <p className="text-xs text-[#6E5056]">Verifying your invitation link</p>
         </div>
       </div>
     );
@@ -243,20 +244,20 @@ export function InvitationLandingPage({
 
   if (inviteError || !preview) {
     return (
-      <div className="min-h-screen bg-[#FAF8F3] flex items-center justify-center p-6 text-center">
-        <div className="max-w-md w-full bg-white p-8 rounded-3xl border border-[#E8E1D5] shadow-lg space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-red-50 border border-red-200 text-red-700 flex items-center justify-center mx-auto">
+      <div className="min-h-screen bg-[#FFF5E6] flex items-center justify-center p-6 text-center">
+        <div className="max-w-md w-full bg-[#FFFDF9] p-8 rounded-3xl border border-[#ECD8C4] shadow-lg space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-red-50 border border-[#C62828]/30 text-[#C62828] flex items-center justify-center mx-auto">
             <AlertCircle className="w-5 h-5" />
           </div>
-          <h2 className="font-serif text-2xl text-[#282622]">Invitation Unavailable</h2>
-          <p className="text-xs text-[#81796D] leading-relaxed">
+          <h2 className="font-serif text-2xl text-[#3B1620]">Invitation Unavailable</h2>
+          <p className="text-xs text-[#6E5056] leading-relaxed">
             {inviteError ||
               'This invitation link is invalid, revoked, or expired. Please request a fresh link from the hosts.'}
           </p>
           <button
             type="button"
             onClick={onExit}
-            className="px-5 py-2.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium transition-colors"
+            className="px-5 py-2.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors"
           >
             Return to VOWS Home
           </button>
@@ -268,48 +269,52 @@ export function InvitationLandingPage({
   const { wedding, publicEvents } = preview;
 
   return (
-    <div className="min-h-screen bg-[#FAF8F3] text-[#282622] font-sans py-8 px-4">
+    <div className="min-h-screen bg-[#FFF5E6] text-[#2D1A1E] font-sans py-8 px-4">
       <div className="max-w-xl mx-auto space-y-6">
         {/* Top Bar */}
         <div className="flex items-center justify-between text-xs px-1">
-          <span className="font-serif tracking-widest text-[#B69A69] font-semibold uppercase">
+          <span className="font-serif tracking-[0.18em] text-[#C62828] font-semibold uppercase">
             VOWS · {inviteMode === 'admin' ? 'Team Admin Invitation' : 'Wedding Invitation'}
           </span>
           <button
             type="button"
             onClick={onExit}
-            className="text-[#81796D] hover:text-[#282622] underline"
+            className="text-[#6E5056] hover:text-[#C62828] underline"
           >
             Exit
           </button>
         </div>
 
-        {/* Luxury Hero Invitation Card */}
-        <div className="bg-white rounded-3xl border border-[#E8E1D5] shadow-xl overflow-hidden">
-          <div className="relative aspect-[16/10] bg-[#F2EDE3]">
+        {/* Art-Directed Hindu Wedding Invitation Card */}
+        <div className="relative bg-[#FFFDF9] rounded-3xl border border-[#ECD8C4] shadow-xl overflow-hidden">
+          <div className="relative aspect-[16/10] bg-[#781B32]">
             <img
               src={wedding.coverImage}
               alt={wedding.title}
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent flex flex-col justify-end p-6 text-white text-center">
-              <span className="font-serif italic text-xs tracking-widest text-[#FAF8F3]/90">
+            <JharokhaArchOverlay
+              className="absolute inset-x-0 top-0 w-full h-20 opacity-90"
+              strokeColor="#F5C542"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#3B1620]/90 via-[#3B1620]/30 to-transparent flex flex-col justify-end p-6 text-[#FFFDF9] text-center">
+              <span className="font-serif italic text-xs tracking-widest text-[#F5C542]">
                 {inviteMode === 'admin'
                   ? 'You Are Invited to Co-Manage'
                   : 'Together With Their Families'}
               </span>
-              <h1 className="font-serif text-3xl sm:text-4xl text-white font-normal mt-1 drop-shadow-sm">
-                {wedding.brideName} & {wedding.groomName}
+              <h1 className="font-serif text-3xl sm:text-4xl text-[#FFFDF9] font-medium mt-1 drop-shadow-sm">
+                {wedding.brideName} &amp; {wedding.groomName}
               </h1>
-              <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-white/85 mt-2">
+              <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-[#FFF5E6]/90 mt-2">
                 <span className="flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-[#B69A69]" />
+                  <MapPin className="w-3.5 h-3.5 text-[#F5C542]" />
                   {wedding.location}
                 </span>
                 <span>·</span>
                 <span className="flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-[#B69A69]" />
+                  <Calendar className="w-3.5 h-3.5 text-[#F5C542]" />
                   {new Date(wedding.weddingDate).toLocaleDateString('en-US', {
                     month: 'long',
                     day: 'numeric',
@@ -320,31 +325,35 @@ export function InvitationLandingPage({
             </div>
           </div>
 
-          <div className="p-6 sm:p-8 space-y-6">
-            <div className="text-center space-y-2">
-              <span className="font-serif tracking-widest text-[#B69A69] text-[11px] uppercase font-semibold block">
+          <div className="relative p-6 sm:p-8 space-y-6">
+            <FloralCornerFlourish position="top-left" className="absolute top-3 left-3 opacity-70" />
+            <FloralCornerFlourish position="top-right" className="absolute top-3 right-3 opacity-70" />
+
+            <div className="text-center space-y-2 pt-1">
+              <span className="font-serif tracking-[0.18em] text-[#C62828] text-[11px] uppercase font-semibold block">
                 {wedding.title}
               </span>
-              <p className="text-xs sm:text-sm text-[#81796D] leading-relaxed max-w-md mx-auto">
+              <MarigoldDivider />
+              <p className="text-xs sm:text-sm text-[#6E5056] leading-relaxed max-w-md mx-auto pt-1">
                 {wedding.story ||
                   'We request the honor of your presence and blessings as we celebrate the auspicious union of our lives.'}
               </p>
             </div>
 
             {inviteMode === 'guest' && publicEvents.length > 0 && (
-              <div className="bg-[#FAF8F3] rounded-2xl border border-[#E8E1D5] p-4 space-y-2.5">
-                <p className="text-[11px] uppercase tracking-wider text-[#81796D] font-semibold">
+              <div className="bg-[#FDF0EB] rounded-2xl border border-[#ECD8C4] p-4 space-y-2.5">
+                <p className="text-[11px] uppercase tracking-wider text-[#781B32] font-semibold">
                   Celebrations Lineup ({publicEvents.length})
                 </p>
                 <div className="space-y-2">
                   {publicEvents.slice(0, 4).map(evt => (
                     <div
                       key={evt.id}
-                      className="flex items-center justify-between text-xs bg-white px-3 py-2 rounded-xl border border-[#E8E1D5]"
+                      className="flex items-center justify-between text-xs bg-[#FFFDF9] px-3 py-2 rounded-xl border border-[#ECD8C4]"
                     >
-                      <span className="font-serif font-semibold text-[#282622]">{evt.name}</span>
-                      <span className="text-[11px] text-[#81796D] flex items-center gap-1">
-                        <Clock className="w-3 h-3 text-[#B69A69]" />
+                      <span className="font-serif font-semibold text-[#3B1620]">{evt.name}</span>
+                      <span className="text-[11px] text-[#6E5056] flex items-center gap-1">
+                        <Clock className="w-3 h-3 text-[#F4A51C]" />
                         {new Date(evt.date).toLocaleDateString('en-US', {
                           month: 'short',
                           day: 'numeric',
@@ -354,7 +363,7 @@ export function InvitationLandingPage({
                     </div>
                   ))}
                   {publicEvents.length > 4 && (
-                    <p className="text-[11px] text-center text-[#81796D]">
+                    <p className="text-[11px] text-center text-[#6E5056]">
                       + {publicEvents.length - 4} more functions inside your Guest Dashboard
                     </p>
                   )}
@@ -363,10 +372,10 @@ export function InvitationLandingPage({
             )}
 
             {inviteMode === 'admin' && (
-              <div className="p-4 bg-[#FAF8F3] rounded-2xl border border-[#E8E1D5] text-xs text-[#81796D] flex items-start gap-3">
-                <Sparkles className="w-4 h-4 text-[#B69A69] shrink-0 mt-0.5" />
+              <div className="p-4 bg-[#FDF0EB] rounded-2xl border border-[#ECD8C4] text-xs text-[#6E5056] flex items-start gap-3">
+                <Sparkles className="w-4 h-4 text-[#F4A51C] shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-medium text-[#282622]">Wedding Administration Invitation</p>
+                  <p className="font-semibold text-[#3B1620]">Wedding Administration Invitation</p>
                   <p className="mt-0.5 leading-relaxed">
                     Accepting this invitation grants you Administrator access to coordinate functions, announcements, and guest RSVPs for {wedding.brideName} &amp; {wedding.groomName}.
                   </p>
@@ -378,16 +387,16 @@ export function InvitationLandingPage({
             {!showAuthStep ? (
               <div className="space-y-3">
                 {formError && (
-                  <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center gap-2">
+                  <div className="p-3 bg-red-50 border border-[#C62828]/30 rounded-xl text-xs text-[#C62828] flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0" />
                     <span>{formError}</span>
                   </div>
                 )}
 
                 {currentUser && (
-                  <div className="p-3 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-xs text-[#81796D] flex items-center justify-between">
+                  <div className="p-3 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-xs text-[#6E5056] flex items-center justify-between">
                     <span>
-                      Signed in as <strong className="text-[#282622]">{currentUser.fullName}</strong>
+                      Signed in as <strong className="text-[#3B1620]">{currentUser.fullName}</strong>
                     </span>
                     <span className="text-[11px]">{currentUser.email}</span>
                   </div>
@@ -397,7 +406,7 @@ export function InvitationLandingPage({
                   type="button"
                   onClick={handlePrimaryJoinClick}
                   disabled={submitting}
-                  className="w-full py-3.5 px-6 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] disabled:opacity-60 rounded-xl text-xs font-medium tracking-wide flex items-center justify-center gap-2 shadow-md transition-colors"
+                  className="w-full py-3.5 px-6 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold tracking-wide flex items-center justify-center gap-2 shadow-md transition-colors"
                 >
                   <span>
                     {submitting
@@ -406,58 +415,58 @@ export function InvitationLandingPage({
                       ? 'Join as Wedding Admin'
                       : 'Join Wedding'}
                   </span>
-                  <ArrowRight className="w-4 h-4 text-[#B69A69]" />
+                  <ArrowRight className="w-4 h-4 text-[#F5C542]" />
                 </button>
               </div>
             ) : needsProfileCompletion && currentUser ? (
               <form
                 onSubmit={handleCompleteProfileAndJoin}
-                className="space-y-4 pt-4 border-t border-[#E8E1D5]"
+                className="space-y-4 pt-4 border-t border-[#ECD8C4]"
               >
                 <div>
-                  <h3 className="font-serif text-xl text-[#282622] font-semibold">
+                  <h3 className="font-serif text-xl text-[#3B1620] font-semibold">
                     Complete Your Guest Profile
                   </h3>
-                  <p className="text-xs text-[#81796D]">
+                  <p className="text-xs text-[#6E5056]">
                     Enter your name and mobile number so the couple can track your RSVP.
                   </p>
                 </div>
 
                 {formError && (
-                  <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center gap-2">
+                  <div className="p-3 bg-red-50 border border-[#C62828]/30 rounded-xl text-xs text-[#C62828] flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0" />
                     <span>{formError}</span>
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-[11px] font-medium text-[#81796D] uppercase tracking-wider mb-1">
+                  <label className="block text-[11px] font-medium text-[#6E5056] uppercase tracking-wider mb-1">
                     Full Name *
                   </label>
                   <div className="relative">
-                    <User className="w-4 h-4 text-[#81796D] absolute left-3.5 top-3" />
+                    <User className="w-4 h-4 text-[#6E5056] absolute left-3.5 top-3" />
                     <input
                       type="text"
                       value={fullName}
                       onChange={e => setFullName(e.target.value)}
                       placeholder="e.g. Aarav & Tanvi Kapoor"
-                      className="w-full pl-10 pr-3.5 py-2.5 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-sm text-[#282622] outline-none focus:border-[#B69A69]"
+                      className="w-full pl-10 pr-3.5 py-2.5 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-sm text-[#2D1A1E] outline-none focus:bg-[#FFFDF9] focus:border-[#C62828]"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-[#81796D] uppercase tracking-wider mb-1">
+                  <label className="block text-[11px] font-medium text-[#6E5056] uppercase tracking-wider mb-1">
                     Mobile Number *
                   </label>
                   <div className="relative">
-                    <Phone className="w-4 h-4 text-[#81796D] absolute left-3.5 top-3" />
+                    <Phone className="w-4 h-4 text-[#6E5056] absolute left-3.5 top-3" />
                     <input
                       type="tel"
                       value={phone}
                       onChange={e => setPhone(e.target.value)}
                       placeholder="+91 98200 45678"
-                      className="w-full pl-10 pr-3.5 py-2.5 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-sm text-[#282622] outline-none focus:border-[#B69A69]"
+                      className="w-full pl-10 pr-3.5 py-2.5 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-sm text-[#2D1A1E] outline-none focus:bg-[#FFFDF9] focus:border-[#C62828]"
                     />
                   </div>
                 </div>
@@ -465,15 +474,15 @@ export function InvitationLandingPage({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-3 px-4 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] disabled:opacity-60 rounded-xl text-xs font-medium flex items-center justify-center gap-2"
+                  className="w-full py-3 px-4 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold flex items-center justify-center gap-2"
                 >
                   <span>{submitting ? 'Joining Wedding...' : 'Save & Open Guest Dashboard'}</span>
-                  <ArrowRight className="w-4 h-4 text-[#B69A69]" />
+                  <ArrowRight className="w-4 h-4 text-[#F5C542]" />
                 </button>
               </form>
             ) : (
-              <form onSubmit={handleAuthSubmit} className="space-y-4 pt-4 border-t border-[#E8E1D5]">
-                <div className="grid grid-cols-2 gap-1 p-1 bg-[#F2EDE3] rounded-xl border border-[#E8E1D5] text-xs font-medium">
+              <form onSubmit={handleAuthSubmit} className="space-y-4 pt-4 border-t border-[#ECD8C4]">
+                <div className="grid grid-cols-2 gap-1 p-1 bg-[#F9E8D9] rounded-xl border border-[#ECD8C4] text-xs font-medium">
                   <button
                     type="button"
                     onClick={() => {
@@ -481,7 +490,7 @@ export function InvitationLandingPage({
                       setFormError(null);
                     }}
                     className={`py-2 px-3 rounded-lg transition-colors ${
-                      authTab === 'signup' ? 'bg-white text-[#282622] shadow-xs' : 'text-[#81796D]'
+                      authTab === 'signup' ? 'bg-[#FFFDF9] text-[#781B32] font-semibold shadow-xs' : 'text-[#6E5056]'
                     }`}
                   >
                     Create New Account
@@ -493,7 +502,7 @@ export function InvitationLandingPage({
                       setFormError(null);
                     }}
                     className={`py-2 px-3 rounded-lg transition-colors ${
-                      authTab === 'signin' ? 'bg-white text-[#282622] shadow-xs' : 'text-[#81796D]'
+                      authTab === 'signin' ? 'bg-[#FFFDF9] text-[#781B32] font-semibold shadow-xs' : 'text-[#6E5056]'
                     }`}
                   >
                     Existing Account Sign In
@@ -501,15 +510,15 @@ export function InvitationLandingPage({
                 </div>
 
                 {formError && (
-                  <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center gap-2">
+                  <div className="p-3 bg-red-50 border border-[#C62828]/30 rounded-xl text-xs text-[#C62828] flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0" />
                     <span>{formError}</span>
                   </div>
                 )}
 
                 {infoMessage && (
-                  <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 shrink-0 text-[#83977B]" />
+                  <div className="p-3 bg-[#477A50]/10 border border-[#477A50]/30 rounded-xl text-xs text-[#2D1A1E] flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 shrink-0 text-[#477A50]" />
                     <span>{infoMessage}</span>
                   </div>
                 )}
@@ -517,33 +526,33 @@ export function InvitationLandingPage({
                 {authTab === 'signup' && (
                   <>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#81796D] uppercase tracking-wider mb-1">
+                      <label className="block text-[11px] font-medium text-[#6E5056] uppercase tracking-wider mb-1">
                         Full Name *
                       </label>
                       <div className="relative">
-                        <User className="w-4 h-4 text-[#81796D] absolute left-3.5 top-3" />
+                        <User className="w-4 h-4 text-[#6E5056] absolute left-3.5 top-3" />
                         <input
                           type="text"
                           value={fullName}
                           onChange={e => setFullName(e.target.value)}
                           placeholder="e.g. Rohan Malhotra"
-                          className="w-full pl-10 pr-3.5 py-2.5 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-sm text-[#282622] outline-none focus:border-[#B69A69]"
+                          className="w-full pl-10 pr-3.5 py-2.5 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-sm text-[#2D1A1E] outline-none focus:bg-[#FFFDF9] focus:border-[#C62828]"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-medium text-[#81796D] uppercase tracking-wider mb-1">
+                      <label className="block text-[11px] font-medium text-[#6E5056] uppercase tracking-wider mb-1">
                         Mobile Number {inviteMode === 'guest' ? '*' : '(Optional)'}
                       </label>
                       <div className="relative">
-                        <Phone className="w-4 h-4 text-[#81796D] absolute left-3.5 top-3" />
+                        <Phone className="w-4 h-4 text-[#6E5056] absolute left-3.5 top-3" />
                         <input
                           type="tel"
                           value={phone}
                           onChange={e => setPhone(e.target.value)}
                           placeholder="+91 98200 12345"
-                          className="w-full pl-10 pr-3.5 py-2.5 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-sm text-[#282622] outline-none focus:border-[#B69A69]"
+                          className="w-full pl-10 pr-3.5 py-2.5 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-sm text-[#2D1A1E] outline-none focus:bg-[#FFFDF9] focus:border-[#C62828]"
                         />
                       </div>
                     </div>
@@ -551,33 +560,33 @@ export function InvitationLandingPage({
                 )}
 
                 <div>
-                  <label className="block text-[11px] font-medium text-[#81796D] uppercase tracking-wider mb-1">
+                  <label className="block text-[11px] font-medium text-[#6E5056] uppercase tracking-wider mb-1">
                     Email Address *
                   </label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-[#81796D] absolute left-3.5 top-3" />
+                    <Mail className="w-4 h-4 text-[#6E5056] absolute left-3.5 top-3" />
                     <input
                       type="email"
                       value={email}
                       onChange={e => setEmail(e.target.value)}
                       placeholder="you@example.com"
-                      className="w-full pl-10 pr-3.5 py-2.5 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-sm text-[#282622] outline-none focus:border-[#B69A69]"
+                      className="w-full pl-10 pr-3.5 py-2.5 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-sm text-[#2D1A1E] outline-none focus:bg-[#FFFDF9] focus:border-[#C62828]"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-[#81796D] uppercase tracking-wider mb-1">
+                  <label className="block text-[11px] font-medium text-[#6E5056] uppercase tracking-wider mb-1">
                     Password *
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-[#81796D] absolute left-3.5 top-3" />
+                    <Lock className="w-4 h-4 text-[#6E5056] absolute left-3.5 top-3" />
                     <input
                       type="password"
                       value={password}
                       onChange={e => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full pl-10 pr-3.5 py-2.5 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-sm text-[#282622] outline-none focus:border-[#B69A69]"
+                      className="w-full pl-10 pr-3.5 py-2.5 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-sm text-[#2D1A1E] outline-none focus:bg-[#FFFDF9] focus:border-[#C62828]"
                     />
                   </div>
                 </div>
@@ -585,7 +594,7 @@ export function InvitationLandingPage({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-3 px-4 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] disabled:opacity-60 rounded-xl text-xs font-medium flex items-center justify-center gap-2 shadow-sm"
+                  className="w-full py-3 px-4 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 shadow-sm"
                 >
                   <span>
                     {submitting
@@ -598,11 +607,11 @@ export function InvitationLandingPage({
                       ? 'Sign In & Join as Admin'
                       : 'Sign In & Join Wedding'}
                   </span>
-                  <ArrowRight className="w-4 h-4 text-[#B69A69]" />
+                  <ArrowRight className="w-4 h-4 text-[#F5C542]" />
                 </button>
 
-                <div className="pt-2 flex items-center gap-2 text-[11px] text-[#81796D]">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#B69A69] shrink-0" />
+                <div className="pt-2 flex items-center gap-2 text-[11px] text-[#6E5056]">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#477A50] shrink-0" />
                   <span>Protected by Supabase Auth &amp; encrypted invitation validation.</span>
                 </div>
               </form>

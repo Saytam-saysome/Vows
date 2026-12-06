@@ -140,23 +140,24 @@ export function GuestRSVPModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#282622]/70 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-[#FAF8F3] border border-[#E8E1D5] w-full max-w-lg max-h-[90vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 bg-[#3B1620]/65 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-[#FFF5E6] border border-[#ECD8C4] w-full max-w-lg max-h-[90vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
-        <div className="px-6 py-5 border-b border-[#E8E1D5] bg-white flex items-center justify-between">
+        <div className="px-6 py-5 border-b border-[#ECD8C4] bg-[#FFFDF9] flex items-center justify-between">
           <div>
-            <span className="font-serif tracking-widest text-[#B69A69] text-xs uppercase font-medium">
+            <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs uppercase font-semibold">
               Guest RSVP Portal
             </span>
-            <h3 className="font-serif text-2xl text-[#282622] font-semibold mt-0.5">{event.name}</h3>
-            <p className="text-xs text-[#81796D]">
+            <h3 className="font-serif text-2xl text-[#3B1620] font-semibold mt-0.5">{event.name}</h3>
+            <p className="text-xs text-[#6E5056]">
               {event.startTime} · {event.venueName}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full border border-[#E8E1D5] flex items-center justify-center text-[#81796D] hover:text-[#282622] hover:bg-[#F2EDE3] transition-colors"
+            className="w-8 h-8 rounded-full border border-[#ECD8C4] flex items-center justify-center text-[#6E5056] hover:text-[#C62828] hover:bg-[#FDF0EB] transition-colors"
+            aria-label="Close RSVP modal"
           >
             <X className="w-4 h-4" />
           </button>
@@ -165,23 +166,23 @@ export function GuestRSVPModal({
         {/* Content */}
         <div className="p-6 overflow-y-auto space-y-6 flex-1 text-xs">
           {error && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 flex items-center gap-2">
+            <div className="p-3 bg-red-50 border border-[#C62828]/30 rounded-xl text-[#C62828] flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
           {success && (
-            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-800 text-center space-y-1">
-              <Check className="w-6 h-6 text-[#83977B] mx-auto" />
-              <p className="font-serif text-base font-semibold">RSVP Saved with Gratitude!</p>
-              <p className="text-[11px] text-[#81796D]">Your response has been saved to the celebration roster.</p>
+            <div className="p-4 bg-[#477A50]/12 border border-[#477A50]/30 rounded-2xl text-[#2D1A1E] text-center space-y-1">
+              <Check className="w-6 h-6 text-[#477A50] mx-auto" />
+              <p className="font-serif text-base font-semibold text-[#3B1620]">RSVP Saved with Gratitude!</p>
+              <p className="text-[11px] text-[#6E5056]">Your response has been saved to the celebration roster.</p>
             </div>
           )}
 
           {/* Attendance Selection */}
           <div className="space-y-2">
-            <label className="block uppercase tracking-wider text-[11px] font-medium text-[#81796D]">
+            <label className="block uppercase tracking-wider text-[11px] font-medium text-[#6E5056]">
               Will your household attend this celebration?
             </label>
             <div className="grid grid-cols-3 gap-2.5">
@@ -190,8 +191,8 @@ export function GuestRSVPModal({
                 onClick={() => setStatus('attending')}
                 className={`py-3 px-3 rounded-2xl border text-center font-medium transition-all ${
                   status === 'attending'
-                    ? 'bg-[#282622] text-[#FAF8F3] border-[#282622] shadow-sm'
-                    : 'bg-white border-[#E8E1D5] text-[#282622] hover:border-[#B69A69]'
+                    ? 'bg-[#477A50] text-[#FFFDF9] border-[#477A50] shadow-sm'
+                    : 'bg-[#FFFDF9] border-[#ECD8C4] text-[#3B1620] hover:border-[#477A50]'
                 }`}
               >
                 Joyfully Attending
@@ -202,8 +203,8 @@ export function GuestRSVPModal({
                 onClick={() => setStatus('not_attending')}
                 className={`py-3 px-3 rounded-2xl border text-center font-medium transition-all ${
                   status === 'not_attending'
-                    ? 'bg-red-900 text-white border-red-900 shadow-sm'
-                    : 'bg-white border-[#E8E1D5] text-[#282622] hover:border-red-300'
+                    ? 'bg-[#C62828] text-[#FFFDF9] border-[#C62828] shadow-sm'
+                    : 'bg-[#FFFDF9] border-[#ECD8C4] text-[#3B1620] hover:border-[#C62828]'
                 }`}
               >
                 Regretfully Decline
@@ -214,8 +215,8 @@ export function GuestRSVPModal({
                 onClick={() => setStatus('maybe')}
                 className={`py-3 px-3 rounded-2xl border text-center font-medium transition-all ${
                   status === 'maybe'
-                    ? 'bg-amber-900 text-white border-amber-900 shadow-sm'
-                    : 'bg-white border-[#E8E1D5] text-[#282622] hover:border-amber-300'
+                    ? 'bg-[#F4A51C] text-[#3B1620] border-[#F4A51C] shadow-sm font-semibold'
+                    : 'bg-[#FFFDF9] border-[#ECD8C4] text-[#3B1620] hover:border-[#F4A51C]'
                 }`}
               >
                 Uncertain / Maybe
@@ -227,32 +228,32 @@ export function GuestRSVPModal({
           {status === 'attending' && (
             <div className="space-y-5 animate-in fade-in duration-150">
               {/* Headcount Stepper */}
-              <div className="p-4 bg-white rounded-2xl border border-[#E8E1D5] space-y-2">
+              <div className="p-4 bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] space-y-2">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="font-semibold text-sm text-[#282622]">Total Attending Guests</p>
-                    <p className="text-[11px] text-[#81796D]">
+                    <p className="font-semibold text-sm text-[#3B1620]">Total Attending Guests</p>
+                    <p className="text-[11px] text-[#6E5056]">
                       Your household invitation allows up to <strong>{guestParty.maxAttendees} attendees</strong>
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2 border border-[#E8E1D5] rounded-xl p-1 bg-[#FAF8F3]">
+                  <div className="flex items-center gap-2 border border-[#ECD8C4] rounded-xl p-1 bg-[#FFF5E6]">
                     <button
                       type="button"
                       onClick={() => handleCountChange(attendeeCount - 1)}
                       disabled={attendeeCount <= 1}
-                      className="w-7 h-7 rounded-lg bg-white border border-[#E8E1D5] text-sm font-semibold text-[#282622] disabled:opacity-30"
+                      className="w-7 h-7 rounded-lg bg-[#FFFDF9] border border-[#ECD8C4] text-sm font-semibold text-[#3B1620] disabled:opacity-30"
                     >
                       -
                     </button>
-                    <span className="w-8 text-center text-sm font-semibold tabular-nums text-[#282622]">
+                    <span className="w-8 text-center text-sm font-semibold tabular-nums text-[#3B1620]">
                       {attendeeCount}
                     </span>
                     <button
                       type="button"
                       onClick={() => handleCountChange(attendeeCount + 1)}
                       disabled={attendeeCount >= guestParty.maxAttendees}
-                      className="w-7 h-7 rounded-lg bg-white border border-[#E8E1D5] text-sm font-semibold text-[#282622] disabled:opacity-30"
+                      className="w-7 h-7 rounded-lg bg-[#FFFDF9] border border-[#ECD8C4] text-sm font-semibold text-[#3B1620] disabled:opacity-30"
                     >
                       +
                     </button>
@@ -263,42 +264,42 @@ export function GuestRSVPModal({
               {/* Individual Attendee Cards */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="uppercase tracking-wider text-[11px] font-medium text-[#81796D]">
+                  <span className="uppercase tracking-wider text-[11px] font-medium text-[#6E5056]">
                     Individual Guest Food Preferences
                   </span>
-                  <span className="text-[11px] text-[#B69A69] italic">Helps prevent food wastage</span>
+                  <span className="text-[11px] text-[#C62828] italic">Helps prevent food wastage</span>
                 </div>
 
                 {attendees.map((att, idx) => (
-                  <div key={idx} className="p-4 bg-white rounded-2xl border border-[#E8E1D5] space-y-3">
+                  <div key={idx} className="p-4 bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] uppercase font-semibold text-[#B69A69]">
+                      <span className="text-[10px] uppercase font-semibold text-[#C62828]">
                         Attendee 0{idx + 1}
                       </span>
                     </div>
 
                     <div>
-                      <label className="block text-[11px] text-[#81796D] mb-1">Full Name</label>
+                      <label className="block text-[11px] text-[#6E5056] mb-1">Full Name</label>
                       <input
                         type="text"
                         value={att.name}
                         onChange={e => handleAttendeeChange(idx, 'name', e.target.value)}
                         placeholder="Guest name..."
-                        className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-xs text-[#282622] outline-none"
+                        className="w-full px-3 py-2 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-xs text-[#2D1A1E] outline-none focus:bg-[#FFFDF9] focus:border-[#C62828]"
                       />
                     </div>
 
                     {/* Food Preference Radio Tabs */}
                     <div>
-                      <label className="block text-[11px] text-[#81796D] mb-1.5">Culinary Choice</label>
+                      <label className="block text-[11px] text-[#6E5056] mb-1.5">Culinary Choice</label>
                       <div className="grid grid-cols-3 gap-2">
                         <button
                           type="button"
                           onClick={() => handleAttendeeChange(idx, 'foodPreference', 'veg')}
                           className={`py-2 px-2 rounded-xl border text-center font-medium transition-colors ${
                             att.foodPreference === 'veg'
-                              ? 'bg-[#83977B] text-white border-[#83977B]'
-                              : 'bg-[#FAF8F3] border-[#E8E1D5] text-[#282622]'
+                              ? 'bg-[#477A50] text-[#FFFDF9] border-[#477A50]'
+                              : 'bg-[#FFF5E6] border-[#ECD8C4] text-[#3B1620]'
                           }`}
                         >
                           Vegetarian
@@ -309,8 +310,8 @@ export function GuestRSVPModal({
                           onClick={() => handleAttendeeChange(idx, 'foodPreference', 'non_veg')}
                           className={`py-2 px-2 rounded-xl border text-center font-medium transition-colors ${
                             att.foodPreference === 'non_veg'
-                              ? 'bg-[#B69A69] text-white border-[#B69A69]'
-                              : 'bg-[#FAF8F3] border-[#E8E1D5] text-[#282622]'
+                              ? 'bg-[#C62828] text-[#FFFDF9] border-[#C62828]'
+                              : 'bg-[#FFF5E6] border-[#ECD8C4] text-[#3B1620]'
                           }`}
                         >
                           Non-Veg
@@ -321,8 +322,8 @@ export function GuestRSVPModal({
                           onClick={() => handleAttendeeChange(idx, 'foodPreference', 'special')}
                           className={`py-2 px-2 rounded-xl border text-center font-medium transition-colors ${
                             att.foodPreference === 'special'
-                              ? 'bg-[#C99A9B] text-white border-[#C99A9B]'
-                              : 'bg-[#FAF8F3] border-[#E8E1D5] text-[#282622]'
+                              ? 'bg-[#D93672] text-[#FFFDF9] border-[#D93672]'
+                              : 'bg-[#FFF5E6] border-[#ECD8C4] text-[#3B1620]'
                           }`}
                         >
                           Special Diet
@@ -337,7 +338,7 @@ export function GuestRSVPModal({
                         value={att.dietaryNotes}
                         onChange={e => handleAttendeeChange(idx, 'dietaryNotes', e.target.value)}
                         placeholder="Optional notes (e.g. Pure Jain / No onion / Nut allergy / Gluten free)"
-                        className="w-full px-3 py-1.5 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-[11px] text-[#282622] outline-none"
+                        className="w-full px-3 py-1.5 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-[11px] text-[#2D1A1E] outline-none focus:bg-[#FFFDF9] focus:border-[#C62828]"
                       />
                     </div>
                   </div>
@@ -348,11 +349,11 @@ export function GuestRSVPModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 bg-[#F2EDE3] border-t border-[#E8E1D5] flex items-center justify-between">
+        <div className="px-6 py-4 bg-[#FDF0EB] border-t border-[#ECD8C4] flex items-center justify-between">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 border border-[#E8E1D5] bg-white rounded-xl text-xs font-medium text-[#81796D]"
+            className="px-4 py-2 border border-[#ECD8C4] bg-[#FFFDF9] rounded-xl text-xs font-medium text-[#6E5056] hover:text-[#3B1620]"
           >
             Cancel
           </button>
@@ -361,9 +362,9 @@ export function GuestRSVPModal({
             type="button"
             onClick={handleSubmit}
             disabled={submitting}
-            className="px-6 py-2.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium transition-colors shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+            className="px-6 py-2.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors shadow-sm flex items-center gap-1.5 disabled:opacity-50"
           >
-            <Check className="w-3.5 h-3.5 text-[#B69A69]" />
+            <Check className="w-3.5 h-3.5 text-[#F5C542]" />
             <span>{submitting ? 'Saving RSVP...' : 'Confirm RSVP'}</span>
           </button>
         </div>

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { Wedding, WeddingEvent, EventType } from '../../../types/wedding';
 import { weddingStorage } from '../../../services/storage';
+import { JharokhaArchOverlay } from '../../common/IndianMotifs';
 
 interface EventsTabProps {
   wedding: Wedding;
@@ -112,10 +113,10 @@ export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Top Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E8E1D5]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#ECD8C4]">
         <div>
-          <h3 className="font-serif text-2xl text-[#282622] font-semibold">Wedding Celebrations</h3>
-          <p className="text-xs text-[#81796D]">
+          <h3 className="font-serif text-2xl text-[#3B1620] font-semibold">Wedding Celebrations</h3>
+          <p className="text-xs text-[#6E5056]">
             Manage functions (Haldi, Mehendi, Sangeet, Wedding, Reception) and click any function to edit schedules.
           </p>
         </div>
@@ -123,15 +124,15 @@ export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
         <button
           type="button"
           onClick={() => setIsAddingEvent(true)}
-          className="py-2.5 px-4 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 shadow-xs self-start sm:self-auto"
+          className="py-2.5 px-4 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-xs self-start sm:self-auto whitespace-nowrap"
         >
-          <Plus className="w-4 h-4 text-[#B69A69]" />
+          <Plus className="w-4 h-4 text-[#F5C542]" />
           <span>Add Celebration</span>
         </button>
       </div>
 
       {actionError && (
-        <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center justify-between gap-2">
+        <div className="p-3 bg-red-50 border border-[#C62828]/30 rounded-xl text-xs text-[#C62828] flex items-center justify-between gap-2">
           <span>{actionError}</span>
           <button type="button" onClick={() => setActionError(null)} className="font-medium underline">
             Dismiss
@@ -141,19 +142,19 @@ export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
 
       {/* Add Event Modal */}
       {isAddingEvent && (
-        <div className="p-6 bg-white rounded-2xl border border-[#B69A69] shadow-lg space-y-4 animate-in fade-in duration-150">
-          <div className="flex items-center justify-between pb-2 border-b border-[#E8E1D5]">
-            <h4 className="font-serif text-xl font-semibold text-[#282622]">Add New Celebration Function</h4>
-            <span className="text-xs text-[#81796D]">Function Setup</span>
+        <div className="p-6 bg-[#FFFDF9] rounded-2xl border border-[#C99A45] shadow-lg space-y-4 animate-in fade-in duration-150">
+          <div className="flex items-center justify-between pb-2 border-b border-[#ECD8C4]">
+            <h4 className="font-serif text-xl font-semibold text-[#3B1620]">Add New Celebration Function</h4>
+            <span className="text-xs text-[#6E5056]">Function Setup</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-[#81796D] mb-1">Ritual Type</label>
+              <label className="block text-xs font-medium text-[#6E5056] mb-1">Ritual Type</label>
               <select
                 value={type}
                 onChange={e => setType(e.target.value as EventType)}
-                className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-xs text-[#282622] outline-none"
+                className="w-full px-3 py-2 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-xs text-[#2D1A1E] outline-none"
               >
                 <option value="haldi">Haldi</option>
                 <option value="mehendi">Mehendi</option>
@@ -165,88 +166,88 @@ export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-[#81796D] mb-1">Celebration Name *</label>
+              <label className="block text-xs font-medium text-[#6E5056] mb-1">Celebration Name *</label>
               <input
                 type="text"
                 value={name}
                 onChange={e => setName(e.target.value)}
                 placeholder="e.g. Sangeet & Musical Night"
-                className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-xs text-[#282622] outline-none"
+                className="w-full px-3 py-2 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-xs text-[#2D1A1E] outline-none focus:bg-[#FFFDF9] focus:border-[#C62828]"
                 autoFocus
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#81796D] mb-1">Date *</label>
+              <label className="block text-xs font-medium text-[#6E5056] mb-1">Date *</label>
               <input
                 type="date"
                 value={date}
                 onChange={e => setDate(e.target.value)}
-                className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-xs text-[#282622] outline-none"
+                className="w-full px-3 py-2 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-xs text-[#2D1A1E] outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#81796D] mb-1">Start Time</label>
+              <label className="block text-xs font-medium text-[#6E5056] mb-1">Start Time</label>
               <input
                 type="text"
                 value={startTime}
                 onChange={e => setStartTime(e.target.value)}
                 placeholder="07:00 PM"
-                className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-xs text-[#282622] outline-none"
+                className="w-full px-3 py-2 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-xs text-[#2D1A1E] outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#81796D] mb-1">End Time</label>
+              <label className="block text-xs font-medium text-[#6E5056] mb-1">End Time</label>
               <input
                 type="text"
                 value={endTime}
                 onChange={e => setEndTime(e.target.value)}
                 placeholder="11:30 PM"
-                className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-xs text-[#282622] outline-none"
+                className="w-full px-3 py-2 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-xs text-[#2D1A1E] outline-none"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-[#81796D] mb-1">Venue Name *</label>
+              <label className="block text-xs font-medium text-[#6E5056] mb-1">Venue Name *</label>
               <input
                 type="text"
                 value={venueName}
                 onChange={e => setVenueName(e.target.value)}
                 placeholder="e.g. The Courtyard Pavilion, Taj Lake Palace"
-                className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-xs text-[#282622] outline-none"
+                className="w-full px-3 py-2 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-xs text-[#2D1A1E] outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#81796D] mb-1">Google Maps Link</label>
+              <label className="block text-xs font-medium text-[#6E5056] mb-1">Google Maps Link</label>
               <input
                 type="text"
                 value={mapUrl}
                 onChange={e => setMapUrl(e.target.value)}
                 placeholder="https://maps.google.com/..."
-                className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-xs text-[#282622] outline-none"
+                className="w-full px-3 py-2 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-xs text-[#2D1A1E] outline-none"
               />
             </div>
 
             <div className="sm:col-span-3">
-              <label className="block text-xs font-medium text-[#81796D] mb-1">Dress Code Recommendation</label>
+              <label className="block text-xs font-medium text-[#6E5056] mb-1">Dress Code Recommendation</label>
               <input
                 type="text"
                 value={dressCode}
                 onChange={e => setDressCode(e.target.value)}
-                placeholder="e.g. Traditional silks, warm yellow and gold pastels"
-                className="w-full px-3 py-2 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-xs text-[#282622] outline-none"
+                placeholder="e.g. Traditional silks, marigold yellow and rani pink"
+                className="w-full px-3 py-2 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-xs text-[#2D1A1E] outline-none"
               />
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-[#E8E1D5]">
+          <div className="flex justify-end gap-2 pt-3 border-t border-[#ECD8C4]">
             <button
               type="button"
               onClick={() => setIsAddingEvent(false)}
-              className="px-4 py-2 border border-[#E8E1D5] rounded-xl text-xs font-medium text-[#81796D] hover:bg-[#FAF8F3]"
+              className="px-4 py-2 border border-[#ECD8C4] rounded-xl text-xs font-medium text-[#6E5056] hover:bg-[#FDF0EB]"
             >
               Cancel
             </button>
@@ -254,7 +255,7 @@ export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
               type="button"
               onClick={handleCreateEvent}
               disabled={isSubmitting}
-              className="px-5 py-2 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] disabled:opacity-60 rounded-xl text-xs font-medium shadow-xs"
+              className="px-5 py-2 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold shadow-xs"
             >
               {isSubmitting ? 'Saving...' : 'Save & Create Function'}
             </button>
@@ -272,28 +273,32 @@ export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
             <div
               key={evt.id}
               onClick={() => onSelectEvent(evt.id)}
-              className="bg-white rounded-2xl border border-[#E8E1D5] overflow-hidden shadow-xs hover:shadow-md hover:border-[#B69A69] transition-all cursor-pointer flex flex-col justify-between group"
+              className="bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] overflow-hidden shadow-xs hover:shadow-md hover:border-[#C99A45] transition-all cursor-pointer flex flex-col justify-between group"
             >
               {/* Cover Image & Header Badges */}
-              <div className="relative aspect-[16/10] bg-[#F2EDE3] overflow-hidden">
+              <div className="relative aspect-[16/10] bg-[#781B32] overflow-hidden">
                 <img
                   src={evt.coverImage}
                   alt={evt.name}
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent p-4 flex flex-col justify-between text-white">
+                <JharokhaArchOverlay
+                  className="absolute inset-x-0 top-0 w-full h-14 opacity-80"
+                  strokeColor="#F5C542"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#3B1620]/90 via-[#3B1620]/20 to-transparent p-4 flex flex-col justify-between text-[#FFFDF9]">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/20 backdrop-blur-xs text-white border border-white/20">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#781B32]/85 backdrop-blur-xs text-[#F5C542] border border-[#F5C542]/35">
                       0{idx + 1} · {evt.type.toUpperCase()}
                     </span>
                     <button
                       type="button"
                       onClick={e => handleTogglePublish(e, evt)}
-                      className={`text-[10px] px-2 py-0.5 rounded-md font-medium backdrop-blur-xs border ${
+                      className={`text-[10px] px-2 py-0.5 rounded-md font-semibold backdrop-blur-xs border ${
                         evt.isPublished
-                          ? 'bg-emerald-900/60 text-emerald-200 border-emerald-400/40'
-                          : 'bg-amber-900/60 text-amber-200 border-amber-400/40'
+                          ? 'bg-[#477A50]/85 text-[#FFFDF9] border-[#FFFDF9]/30'
+                          : 'bg-[#F4A51C]/90 text-[#3B1620] border-[#FFFDF9]/30'
                       }`}
                       title="Click to toggle publish status"
                     >
@@ -302,11 +307,11 @@ export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
                   </div>
 
                   <div>
-                    <h4 className="font-serif text-xl font-normal text-white">
+                    <h4 className="font-serif text-xl font-medium text-[#FFFDF9]">
                       {evt.name}
                     </h4>
-                    <p className="text-xs text-white/80 flex items-center gap-1.5 mt-0.5">
-                      <Clock className="w-3.5 h-3.5 text-[#B69A69]" />
+                    <p className="text-xs text-[#FFF5E6]/90 flex items-center gap-1.5 mt-0.5">
+                      <Clock className="w-3.5 h-3.5 text-[#F5C542]" />
                       <span>{evt.startTime} – {evt.endTime}</span>
                     </p>
                   </div>
@@ -316,33 +321,33 @@ export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
               {/* Card Body */}
               <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
                 <div className="space-y-2">
-                  <div className="flex items-center gap-1.5 text-xs text-[#81796D]">
-                    <Calendar className="w-3.5 h-3.5 text-[#B69A69]" />
+                  <div className="flex items-center gap-1.5 text-xs text-[#6E5056]">
+                    <Calendar className="w-3.5 h-3.5 text-[#C62828]" />
                     <span>{new Date(evt.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
                   </div>
 
-                  <div className="flex items-start gap-1.5 text-xs text-[#81796D]">
-                    <MapPin className="w-3.5 h-3.5 text-[#B69A69] shrink-0 mt-0.5" />
+                  <div className="flex items-start gap-1.5 text-xs text-[#6E5056]">
+                    <MapPin className="w-3.5 h-3.5 text-[#C62828] shrink-0 mt-0.5" />
                     <span className="line-clamp-1">{evt.venueName}</span>
                   </div>
 
                   {/* Realtime Attendance Count */}
-                  <div className="p-2.5 bg-[#FAF8F3] rounded-xl border border-[#E8E1D5] flex items-center justify-between text-xs">
-                    <span className="text-[#81796D]">Confirmed RSVP:</span>
-                    <span className="font-serif text-sm font-semibold text-[#83977B] tabular-nums">
+                  <div className="p-2.5 bg-[#FFF5E6] rounded-xl border border-[#ECD8C4] flex items-center justify-between text-xs">
+                    <span className="text-[#6E5056]">Confirmed RSVP:</span>
+                    <span className="font-serif text-sm font-semibold text-[#477A50] tabular-nums">
                       {breakdown ? `${breakdown.confirmedAttendees} Attendees` : '0 Attendees'}
                     </span>
                   </div>
                 </div>
 
                 {/* Footer Controls: Reorder, Edit, Delete */}
-                <div className="pt-2 border-t border-[#E8E1D5] flex items-center justify-between text-xs text-[#81796D]">
+                <div className="pt-2 border-t border-[#ECD8C4] flex items-center justify-between text-xs text-[#6E5056]">
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={e => handleMoveOrder(e, idx, 'up')}
                       disabled={idx === 0}
-                      className="p-1 hover:text-[#282622] disabled:opacity-30"
+                      className="p-1 hover:text-[#3B1620] disabled:opacity-30"
                       title="Move function up"
                     >
                       <ArrowUp className="w-3.5 h-3.5" />
@@ -351,7 +356,7 @@ export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
                       type="button"
                       onClick={e => handleMoveOrder(e, idx, 'down')}
                       disabled={idx === events.length - 1}
-                      className="p-1 hover:text-[#282622] disabled:opacity-30"
+                      className="p-1 hover:text-[#3B1620] disabled:opacity-30"
                       title="Move function down"
                     >
                       <ArrowDown className="w-3.5 h-3.5" />
@@ -363,7 +368,7 @@ export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
                       <button
                         type="button"
                         onClick={e => handleConfirmDeleteEvent(e, evt.id)}
-                        className="px-2 py-0.5 bg-red-600 text-white rounded text-[11px] font-medium"
+                        className="px-2 py-0.5 bg-[#C62828] text-[#FFFDF9] rounded text-[11px] font-medium"
                       >
                         Delete
                       </button>
@@ -373,14 +378,14 @@ export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
                           e.stopPropagation();
                           setConfirmDeleteId(null);
                         }}
-                        className="px-2 py-0.5 border border-[#E8E1D5] rounded text-[11px]"
+                        className="px-2 py-0.5 border border-[#ECD8C4] rounded text-[11px]"
                       >
                         Cancel
                       </button>
                     </div>
                   ) : (
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-[#B69A69] font-medium group-hover:underline">
+                      <span className="text-xs text-[#C62828] font-semibold group-hover:underline">
                         Open Sections &rarr;
                       </span>
                       <button
@@ -389,7 +394,7 @@ export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
                           e.stopPropagation();
                           setConfirmDeleteId(evt.id);
                         }}
-                        className="p-1 text-[#81796D] hover:text-red-600 transition-colors"
+                        className="p-1 text-[#6E5056] hover:text-[#C62828] transition-colors"
                         title="Delete function"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

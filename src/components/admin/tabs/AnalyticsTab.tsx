@@ -2,14 +2,8 @@ import { useState } from 'react';
 import {
   Download,
   UtensilsCrossed,
-  CheckCircle2,
-  XCircle,
-  Clock,
+  Sparkles,
   Search,
-  Filter,
-  PieChart,
-  BarChart3,
-  Calendar
 } from 'lucide-react';
 import { Wedding } from '../../../types/wedding';
 import { weddingStorage } from '../../../services/storage';
@@ -92,126 +86,126 @@ export function AnalyticsTab({ wedding }: AnalyticsTabProps) {
   return (
     <div className="space-y-8 animate-in fade-in duration-200">
       {/* Header & Export Button */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E8E1D5]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#ECD8C4]">
         <div>
-          <h3 className="font-serif text-2xl text-[#282622] font-semibold">
-            Real-Time Attendance & Culinary Analytics
+          <h3 className="font-serif text-2xl text-[#3B1620] font-semibold">
+            Real-Time Attendance &amp; Culinary Analytics
           </h3>
-          <p className="text-xs text-[#81796D]">
+          <p className="text-xs text-[#6E5056]">
             Precision individual headcount calculation to prevent food wastage and streamline caterer preparations.
           </p>
         </div>
 
         <button
           onClick={handleExportCSV}
-          className="py-2.5 px-4 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium transition-colors flex items-center gap-2 shadow-xs self-start sm:self-auto"
+          className="py-2.5 px-4 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 shadow-xs self-start sm:self-auto whitespace-nowrap"
         >
-          <Download className="w-4 h-4 text-[#B69A69]" />
+          <Download className="w-4 h-4 text-[#F5C542]" />
           <span>Export Master CSV for Caterers</span>
         </button>
       </div>
 
       {/* Aggregate Dietary KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-        <div className="p-6 bg-white rounded-2xl border border-[#E8E1D5] shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-[#81796D]">
+        <div className="p-6 bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] shadow-xs space-y-2">
+          <div className="flex items-center justify-between text-[#6E5056]">
             <span className="text-xs uppercase font-medium tracking-wider">Vegetarian Headcount</span>
-            <span className="w-2.5 h-2.5 rounded-full bg-[#83977B]" />
+            <UtensilsCrossed className="w-4 h-4 text-[#477A50]" />
           </div>
-          <p className="font-serif text-4xl font-semibold text-[#83977B] tabular-nums">
+          <p className="font-serif text-4xl font-semibold text-[#477A50] tabular-nums">
             {stats.totalVegCount}
           </p>
-          <p className="text-xs text-[#81796D]">
+          <p className="text-xs text-[#6E5056]">
             Includes pure vegetarian, sattvic, and Jain meal requirements
           </p>
         </div>
 
-        <div className="p-6 bg-white rounded-2xl border border-[#E8E1D5] shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-[#81796D]">
+        <div className="p-6 bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] shadow-xs space-y-2">
+          <div className="flex items-center justify-between text-[#6E5056]">
             <span className="text-xs uppercase font-medium tracking-wider">Non-Vegetarian Headcount</span>
-            <span className="w-2.5 h-2.5 rounded-full bg-[#B69A69]" />
+            <UtensilsCrossed className="w-4 h-4 text-[#C62828]" />
           </div>
-          <p className="font-serif text-4xl font-semibold text-[#B69A69] tabular-nums">
+          <p className="font-serif text-4xl font-semibold text-[#C62828] tabular-nums">
             {stats.totalNonVegCount}
           </p>
-          <p className="text-xs text-[#81796D]">
+          <p className="text-xs text-[#6E5056]">
             Gourmet meats, kebabs, seafood, and imperial specialties
           </p>
         </div>
 
-        <div className="p-6 bg-white rounded-2xl border border-[#E8E1D5] shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-[#81796D]">
-            <span className="text-xs uppercase font-medium tracking-wider">Special Dietary & Allergies</span>
-            <span className="w-2.5 h-2.5 rounded-full bg-[#C99A9B]" />
+        <div className="p-6 bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] shadow-xs space-y-2">
+          <div className="flex items-center justify-between text-[#6E5056]">
+            <span className="text-xs uppercase font-medium tracking-wider">Special Dietary &amp; Allergies</span>
+            <Sparkles className="w-4 h-4 text-[#D93672]" />
           </div>
-          <p className="font-serif text-4xl font-semibold text-[#C99A9B] tabular-nums">
+          <p className="font-serif text-4xl font-semibold text-[#D93672] tabular-nums">
             {stats.totalSpecialDietaryCount}
           </p>
-          <p className="text-xs text-[#81796D]">
-            Gluten-free, vegan, nut-free & child meal provisions
+          <p className="text-xs text-[#6E5056]">
+            Gluten-free, vegan, nut-free &amp; child meal provisions
           </p>
         </div>
       </div>
 
       {/* Event-by-Event Breakdown Comparison Table */}
-      <div className="bg-white rounded-2xl border border-[#E8E1D5] shadow-xs overflow-hidden space-y-4 p-6">
+      <div className="bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] shadow-xs overflow-hidden space-y-4 p-6">
         <div className="flex items-center justify-between">
-          <h4 className="font-serif text-xl font-semibold text-[#282622]">
+          <h4 className="font-serif text-xl font-semibold text-[#3B1620]">
             Function-Wise Comparative Attendance
           </h4>
-          <span className="text-xs text-[#81796D]">Live synchronization across all guest RSVPs</span>
+          <span className="text-xs text-[#6E5056]">Live synchronization across all guest RSVPs</span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#FAF8F3] text-[#81796D] border-b border-[#E8E1D5] uppercase tracking-wider text-[11px]">
+            <thead className="bg-[#FDF0EB] text-[#6E5056] border-b border-[#ECD8C4] uppercase tracking-wider text-[11px]">
               <tr>
-                <th className="py-3 px-4 font-medium">Function</th>
-                <th className="py-3 px-4 font-medium text-center">Invited Parties</th>
-                <th className="py-3 px-4 font-medium text-center">Confirmed Attendees</th>
-                <th className="py-3 px-4 font-medium text-center">Veg Meals</th>
-                <th className="py-3 px-4 font-medium text-center">Non-Veg Meals</th>
-                <th className="py-3 px-4 font-medium text-center">Special Diet</th>
-                <th className="py-3 px-4 font-medium text-right">Response Rate</th>
+                <th className="py-3 px-4 font-semibold">Function</th>
+                <th className="py-3 px-4 font-semibold text-center">Invited Parties</th>
+                <th className="py-3 px-4 font-semibold text-center">Confirmed Attendees</th>
+                <th className="py-3 px-4 font-semibold text-center">Veg Meals</th>
+                <th className="py-3 px-4 font-semibold text-center">Non-Veg Meals</th>
+                <th className="py-3 px-4 font-semibold text-center">Special Diet</th>
+                <th className="py-3 px-4 font-semibold text-right">Response Rate</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E8E1D5]">
+            <tbody className="divide-y divide-[#ECD8C4]">
               {stats.eventBreakdowns.map(row => (
-                <tr key={row.event.id} className="hover:bg-[#FAF8F3]/50 transition-colors">
-                  <td className="py-3.5 px-4 font-medium text-[#282622]">
+                <tr key={row.event.id} className="hover:bg-[#FFF5E6]/70 transition-colors">
+                  <td className="py-3.5 px-4 font-medium text-[#3B1620]">
                     <p className="font-serif text-sm font-semibold">{row.event.name}</p>
-                    <p className="text-[11px] text-[#81796D]">{row.event.startTime} · {row.event.venueName}</p>
+                    <p className="text-[11px] text-[#6E5056]">{row.event.startTime} · {row.event.venueName}</p>
                   </td>
 
                   <td className="py-3.5 px-4 text-center tabular-nums">
                     {row.invitedPartiesCount} Households ({row.invitedCapacity} max)
                   </td>
 
-                  <td className="py-3.5 px-4 text-center tabular-nums font-semibold text-[#83977B]">
+                  <td className="py-3.5 px-4 text-center tabular-nums font-semibold text-[#477A50]">
                     {row.confirmedAttendees} Attendees
                   </td>
 
-                  <td className="py-3.5 px-4 text-center tabular-nums font-medium text-[#83977B]">
+                  <td className="py-3.5 px-4 text-center tabular-nums font-semibold text-[#477A50]">
                     {row.veg}
                   </td>
 
-                  <td className="py-3.5 px-4 text-center tabular-nums font-medium text-[#B69A69]">
+                  <td className="py-3.5 px-4 text-center tabular-nums font-semibold text-[#C62828]">
                     {row.nonVeg}
                   </td>
 
-                  <td className="py-3.5 px-4 text-center tabular-nums font-medium text-[#C99A9B]">
+                  <td className="py-3.5 px-4 text-center tabular-nums font-semibold text-[#D93672]">
                     {row.special}
                   </td>
 
                   <td className="py-3.5 px-4 text-right">
                     <div className="flex items-center justify-end gap-2">
-                      <div className="w-16 bg-[#E8E1D5] rounded-full h-1.5 overflow-hidden">
+                      <div className="w-16 bg-[#ECD8C4] rounded-full h-1.5 overflow-hidden">
                         <div
-                          className="bg-[#83977B] h-full rounded-full"
+                          className="bg-[#477A50] h-full rounded-full"
                           style={{ width: `${row.responseRatePercent}%` }}
                         />
                       </div>
-                      <span className="tabular-nums font-medium text-[#282622]">{row.responseRatePercent}%</span>
+                      <span className="tabular-nums font-semibold text-[#3B1620]">{row.responseRatePercent}%</span>
                     </div>
                   </td>
                 </tr>
@@ -222,18 +216,18 @@ export function AnalyticsTab({ wedding }: AnalyticsTabProps) {
       </div>
 
       {/* Searchable Individual Attendee Master List */}
-      <div className="bg-white rounded-2xl border border-[#E8E1D5] shadow-xs overflow-hidden space-y-4 p-6">
+      <div className="bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] shadow-xs overflow-hidden space-y-4 p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h4 className="font-serif text-xl font-semibold text-[#282622]">Individual Attendee Master List</h4>
-            <p className="text-xs text-[#81796D]">Search specific guests to verify dietary requirements and allergens</p>
+            <h4 className="font-serif text-xl font-semibold text-[#3B1620]">Individual Attendee Master List</h4>
+            <p className="text-xs text-[#6E5056]">Search specific guests to verify dietary requirements and allergens</p>
           </div>
 
           <div className="flex items-center gap-3">
             <select
               value={selectedEventId}
               onChange={e => setSelectedEventId(e.target.value)}
-              className="px-3 py-1.5 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-xs text-[#282622] outline-none"
+              className="px-3 py-1.5 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-xs text-[#2D1A1E] outline-none"
             >
               <option value="all">All Functions</option>
               {events.map(e => (
@@ -242,13 +236,13 @@ export function AnalyticsTab({ wedding }: AnalyticsTabProps) {
             </select>
 
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[#81796D] absolute left-3 top-2.5 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-[#6E5056] absolute left-3 top-2.5 pointer-events-none" />
               <input
                 type="text"
                 value={attendeeSearch}
                 onChange={e => setAttendeeSearch(e.target.value)}
                 placeholder="Search attendee..."
-                className="pl-8 pr-3 py-1.5 bg-[#FAF8F3] border border-[#E8E1D5] rounded-xl text-xs text-[#282622] outline-none"
+                className="pl-8 pr-3 py-1.5 bg-[#FFF5E6] border border-[#ECD8C4] rounded-xl text-xs text-[#2D1A1E] outline-none"
               />
             </div>
           </div>
@@ -256,49 +250,49 @@ export function AnalyticsTab({ wedding }: AnalyticsTabProps) {
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#FAF8F3] text-[#81796D] border-b border-[#E8E1D5] uppercase tracking-wider text-[11px]">
+            <thead className="bg-[#FDF0EB] text-[#6E5056] border-b border-[#ECD8C4] uppercase tracking-wider text-[11px]">
               <tr>
-                <th className="py-3 px-4 font-medium">Attendee Name</th>
-                <th className="py-3 px-4 font-medium">Household</th>
-                <th className="py-3 px-4 font-medium">Function</th>
-                <th className="py-3 px-4 font-medium">Food Preference</th>
-                <th className="py-3 px-4 font-medium">Dietary Restrictions</th>
-                <th className="py-3 px-4 font-medium text-right">Status</th>
+                <th className="py-3 px-4 font-semibold">Attendee Name</th>
+                <th className="py-3 px-4 font-semibold">Household</th>
+                <th className="py-3 px-4 font-semibold">Function</th>
+                <th className="py-3 px-4 font-semibold">Food Preference</th>
+                <th className="py-3 px-4 font-semibold">Dietary Restrictions</th>
+                <th className="py-3 px-4 font-semibold text-right">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E8E1D5]">
+            <tbody className="divide-y divide-[#ECD8C4]">
               {filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-[#81796D] italic">
+                  <td colSpan={6} className="py-6 text-center text-[#6E5056] italic">
                     No matching attendees found.
                   </td>
                 </tr>
               ) : (
                 filteredRows.map((row, idx) => (
-                  <tr key={idx} className="hover:bg-[#FAF8F3]/50 transition-colors">
-                    <td className="py-3 px-4 font-medium text-[#282622]">{row.attendeeName}</td>
-                    <td className="py-3 px-4 text-[#81796D]">{row.guestHousehold}</td>
-                    <td className="py-3 px-4 text-[#81796D]">{row.eventName}</td>
+                  <tr key={idx} className="hover:bg-[#FFF5E6]/70 transition-colors">
+                    <td className="py-3 px-4 font-medium text-[#3B1620]">{row.attendeeName}</td>
+                    <td className="py-3 px-4 text-[#6E5056]">{row.guestHousehold}</td>
+                    <td className="py-3 px-4 text-[#6E5056]">{row.eventName}</td>
                     <td className="py-3 px-4">
                       <span
                         className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${
                           row.foodPreference === 'veg'
-                            ? 'bg-emerald-50 text-emerald-800'
+                            ? 'bg-[#477A50]/12 text-[#477A50]'
                             : row.foodPreference === 'non_veg'
-                            ? 'bg-amber-50 text-amber-800'
+                            ? 'bg-[#C62828]/12 text-[#C62828]'
                             : row.foodPreference === 'special'
-                            ? 'bg-rose-50 text-rose-800'
-                            : 'text-[#81796D]'
+                            ? 'bg-[#D93672]/12 text-[#D93672]'
+                            : 'text-[#6E5056]'
                         }`}
                       >
                         {row.foodPreference.toUpperCase()}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-[#81796D]">{row.dietaryNotes}</td>
+                    <td className="py-3 px-4 text-[#6E5056]">{row.dietaryNotes}</td>
                     <td className="py-3 px-4 text-right">
                       <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-medium ${
-                          row.status === 'Attending' ? 'text-[#83977B]' : 'text-red-700'
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${
+                          row.status === 'Attending' ? 'text-[#477A50]' : 'text-[#C62828]'
                         }`}
                       >
                         {row.status}

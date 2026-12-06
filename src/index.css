@@ -2,49 +2,82 @@
 
 @layer base {
   :root {
-    --bg-ivory: #FAF8F3;
-    --bg-cream: #F2EDE3;
-    --text-charcoal: #282622;
-    --text-taupe: #81796D;
-    --accent-gold: #B69A69;
-    --accent-rose: #C99A9B;
-    --accent-sage: #83977B;
-    --border-beige: #E8E1D5;
+    --bg-cream: #FFF5E6;
+    --bg-ivory: #FFFDF9;
+    --bg-blush: #FDF0EB;
+    --bg-sand: #F9E8D9;
+    --text-maroon: #3B1620;
+    --text-ink: #2D1A1E;
+    --text-muted: #6E5056;
+    --primary-vermilion: #C62828;
+    --primary-maroon: #781B32;
+    --secondary-rani: #D93672;
+    --accent-marigold: #F4A51C;
+    --accent-turmeric: #F5C542;
+    --accent-leaf: #477A50;
+    --accent-gold: #C99A45;
+    --border-warm: #ECD8C4;
   }
 
   body {
-    background-color: #FAF8F3;
-    color: #282622;
+    background-color: #FFF5E6;
+    color: #2D1A1E;
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   h1, h2, h3, .font-serif {
-    font-family: 'Cormorant Garamond', Georgia, Cambria, serif;
+    font-family: 'Playfair Display', Georgia, Cambria, serif;
+  }
+
+  h1, h2 {
+    text-wrap: balance;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #C62828;
+    outline-offset: 2px;
   }
 }
 
 .font-editorial {
-  font-family: 'Cormorant Garamond', Georgia, Cambria, serif;
+  font-family: 'Playfair Display', Georgia, Cambria, serif;
 }
 
 .font-sans-clean {
   font-family: 'Plus Jakarta Sans', sans-serif;
 }
 
-/* Custom subtle scrollbar */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom warm cream & muted gold scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #FAF8F3;
+  background: #FFF5E6;
 }
 ::-webkit-scrollbar-thumb {
-  background: #E8E1D5;
+  background: #ECD8C4;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #B69A69;
+  background: #C99A45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

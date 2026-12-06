@@ -103,15 +103,16 @@ function normalizeDigits(phone: string | null | undefined): string {
 function defaultCoverForEventType(type: string): string {
   switch (type) {
     case 'haldi':
+      return '/src/assets/images/haldi_courtyard_cover_1796476583901.jpg';
     case 'mehendi':
-      return '/src/assets/images/event_haldi_cover_1794475511032.jpg';
     case 'sangeet':
-      return '/src/assets/images/event_sangeet_cover_1794475512146.jpg';
+      return '/src/assets/images/sangeet_mehendi_cover_1796476584292.jpg';
     case 'reception':
-      return '/src/assets/images/event_reception_cover_1794475512071.jpg';
+      return '/src/assets/images/indian_reception_cover_1796476583754.jpg';
     case 'wedding':
+      return '/src/assets/images/hindu_pheras_ceremony_1796476582967.jpg';
     default:
-      return '/src/assets/images/vows_hero_wedding_1794475510365.jpg';
+      return '/src/assets/images/indian_mandap_hero_1796476584319.jpg';
   }
 }
 
@@ -175,7 +176,7 @@ function mapWedding(row: any) {
     weddingDate: row.wedding_date,
     location: row.location,
     venueCity: row.venue_city || '',
-    coverImage: row.cover_image || '/src/assets/images/vows_hero_wedding_1794475510365.jpg',
+    coverImage: row.cover_image || '/src/assets/images/indian_mandap_hero_1796476584319.jpg',
     story: row.story || '',
     status: row.status || 'planning',
     createdBy: row.created_by || '',
@@ -946,7 +947,7 @@ async function startServer() {
           wedding_date: weddingDate,
           location: location.trim(),
           venue_city: venueCity,
-          cover_image: coverImage || '/src/assets/images/vows_hero_wedding_1794475510365.jpg',
+          cover_image: coverImage || '/src/assets/images/indian_mandap_hero_1796476584319.jpg',
           story: (story || '').trim() || 'A celebration of love, family, and lifelong beginnings.',
           status: 'planning',
           created_by: user.id,
@@ -1961,7 +1962,7 @@ async function startServer() {
             weddingDate: weddingRow.wedding_date,
             location: weddingRow.location,
             venueCity: weddingRow.venue_city || '',
-            coverImage: weddingRow.cover_image || '/src/assets/images/vows_hero_wedding_1794475510365.jpg',
+            coverImage: weddingRow.cover_image || '/src/assets/images/indian_mandap_hero_1796476584319.jpg',
             story: weddingRow.story || '',
             status: weddingRow.status || 'planning',
           },

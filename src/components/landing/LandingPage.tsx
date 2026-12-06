@@ -5,9 +5,10 @@ import {
   Bell,
   UtensilsCrossed,
   ArrowRight,
-  Sparkles
+  Sparkles,
 } from 'lucide-react';
 import { Wedding } from '../../types/wedding';
+import { MarigoldDivider, ScallopedBorderBand, JharokhaArchOverlay } from '../common/IndianMotifs';
 
 interface LandingPageProps {
   onStartPlanning: () => void;
@@ -15,6 +16,33 @@ interface LandingPageProps {
   onOpenGuestPreview: () => void;
   sampleWedding?: Wedding;
 }
+
+const CEREMONY_SHOWCASE = [
+  {
+    name: 'Haldi & Phoolon Ki Holi',
+    subtitle: 'Turmeric rituals & sunlit marigold showers',
+    image: '/src/assets/images/haldi_courtyard_cover_1796476583901.jpg',
+    accent: 'text-[#F4A51C]',
+  },
+  {
+    name: 'Sangeet & Mehendi',
+    subtitle: 'Rani pink drapes, henna & festive folk dances',
+    image: '/src/assets/images/sangeet_mehendi_cover_1796476584292.jpg',
+    accent: 'text-[#D93672]',
+  },
+  {
+    name: 'Sacred Mandap Pheras',
+    subtitle: 'Vedic vows beneath vermilion & marigold blooms',
+    image: '/src/assets/images/hindu_pheras_ceremony_1796476582967.jpg',
+    accent: 'text-[#C62828]',
+  },
+  {
+    name: 'Grand Reception',
+    subtitle: 'Candlelit courtyard banquets & warm hospitality',
+    image: '/src/assets/images/indian_reception_cover_1796476583754.jpg',
+    accent: 'text-[#C99A45]',
+  },
+];
 
 export function LandingPage({
   onStartPlanning,
@@ -24,87 +52,133 @@ export function LandingPage({
   const [activeTab, setActiveTab] = useState<'couple' | 'admin' | 'guest'>('couple');
 
   return (
-    <div className="bg-[#FAF8F3] text-[#282622] font-sans selection:bg-[#B69A69]/20 selection:text-[#282622]">
+    <div className="bg-[#FFF5E6] text-[#2D1A1E] font-sans selection:bg-[#C62828]/15 selection:text-[#3B1620]">
+      {/* Ceremonies Showcase Strip */}
+      <section className="py-14 max-w-7xl mx-auto px-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+          <div className="space-y-2 max-w-2xl">
+            <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs font-semibold uppercase block">
+              Curated Ceremony Journeys
+            </span>
+            <h2 className="font-serif text-3xl sm:text-4xl text-[#3B1620] font-medium leading-tight">
+              Every Function Has Its Own Mood, Dress Code &amp; Feast
+            </h2>
+          </div>
+          <p className="text-xs sm:text-sm text-[#6E5056] max-w-sm">
+            Tailor schedules, venues, maps, and headcounts across every ritual from Haldi morning to Reception night.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {CEREMONY_SHOWCASE.map(item => (
+            <div
+              key={item.name}
+              className="group bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] overflow-hidden shadow-xs hover:shadow-md hover:border-[#C99A45] transition-all"
+            >
+              <div className="relative aspect-[4/3] overflow-hidden bg-[#FDF0EB]">
+                <img
+                  src={item.image}
+                  alt={item.name}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                />
+                <JharokhaArchOverlay
+                  className="absolute inset-x-0 top-0 w-full h-14 opacity-85"
+                  strokeColor="#F5C542"
+                />
+              </div>
+              <div className="p-4 space-y-1">
+                <h3 className="font-serif text-lg font-semibold text-[#3B1620]">{item.name}</h3>
+                <p className="text-xs text-[#6E5056] leading-relaxed">{item.subtitle}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <div className="max-w-7xl mx-auto px-6">
+        <MarigoldDivider />
+      </div>
+
       {/* 4 Core Features Section */}
-      <section id="features" className="py-16 md:py-24 max-w-7xl mx-auto px-6">
-        <div className="max-w-2xl mb-14 space-y-3">
-          <span className="font-serif tracking-widest text-[#B69A69] text-xs font-semibold uppercase block">
+      <section id="features" className="py-16 md:py-20 max-w-7xl mx-auto px-6">
+        <div className="max-w-2xl mb-12 space-y-3">
+          <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs font-semibold uppercase block">
             How VOWS Works
           </span>
-          <h2 className="font-serif text-3xl sm:text-4xl text-[#282622] font-normal leading-tight">
-            Designed for the Complexity and Grandeur of Modern Weddings
+          <h2 className="font-serif text-3xl sm:text-4xl text-[#3B1620] font-medium leading-tight">
+            Designed for the Grandeur and Precision of Indian Weddings
           </h2>
-          <p className="text-sm sm:text-base text-[#81796D] leading-relaxed">
-            Eliminate chaotic spreadsheets, fragmented WhatsApp groups, and last-minute catering confusion.
+          <p className="text-sm sm:text-base text-[#6E5056] leading-relaxed">
+            Replace chaotic spreadsheets, fragmented WhatsApp groups, and last-minute catering guesswork with calm coordination.
           </p>
         </div>
 
         {/* Feature Bento Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          <div className="bg-white p-8 rounded-2xl border border-[#E8E1D5] space-y-6 hover:border-[#B69A69]/50 transition-all shadow-xs">
-            <div className="w-12 h-12 rounded-xl bg-[#FAF8F3] border border-[#E8E1D5] flex items-center justify-center text-[#B69A69]">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="bg-[#FFFDF9] p-8 rounded-2xl border border-[#ECD8C4] space-y-5 hover:border-[#C62828]/40 transition-all shadow-xs">
+            <div className="w-12 h-12 rounded-xl bg-[#FDF0EB] border border-[#ECD8C4] flex items-center justify-center text-[#C62828]">
               <Calendar className="w-6 h-6" />
             </div>
             <div className="space-y-2">
-              <span className="text-xs uppercase tracking-widest text-[#81796D] font-medium block">
-                01. Multi-Event Architecture
+              <span className="text-xs uppercase tracking-widest text-[#C99A45] font-semibold block">
+                01 · Multi-Event Architecture
               </span>
-              <h3 className="font-serif text-2xl text-[#282622] font-semibold">
+              <h3 className="font-serif text-2xl text-[#3B1620] font-semibold">
                 Plan Every Celebration
               </h3>
-              <p className="text-sm text-[#81796D] leading-relaxed">
-                Configure Haldi, Mehendi, Engagement, Sangeet, Wedding Ceremony (Pheras), and Imperial Reception. Provide distinct venues, curated dress codes, schedules, Google Maps directions, and personalized notes for each function.
+              <p className="text-sm text-[#6E5056] leading-relaxed">
+                Configure Haldi, Mehendi, Engagement, Sangeet, Wedding Ceremony (Pheras), and Grand Reception with distinct venues, dress codes, Google Maps directions, and ritual timings.
               </p>
             </div>
           </div>
 
-          <div className="bg-white p-8 rounded-2xl border border-[#E8E1D5] space-y-6 hover:border-[#B69A69]/50 transition-all shadow-xs">
-            <div className="w-12 h-12 rounded-xl bg-[#FAF8F3] border border-[#E8E1D5] flex items-center justify-center text-[#B69A69]">
+          <div className="bg-[#FFFDF9] p-8 rounded-2xl border border-[#ECD8C4] space-y-5 hover:border-[#D93672]/40 transition-all shadow-xs">
+            <div className="w-12 h-12 rounded-xl bg-[#FDF0EB] border border-[#ECD8C4] flex items-center justify-center text-[#D93672]">
               <Users className="w-6 h-6" />
             </div>
             <div className="space-y-2">
-              <span className="text-xs uppercase tracking-widest text-[#81796D] font-medium block">
-                02. Family Coordination
+              <span className="text-xs uppercase tracking-widest text-[#C99A45] font-semibold block">
+                02 · Family Coordination
               </span>
-              <h3 className="font-serif text-2xl text-[#282622] font-semibold">
+              <h3 className="font-serif text-2xl text-[#3B1620] font-semibold">
                 Bring Your Family Together
               </h3>
-              <p className="text-sm text-[#81796D] leading-relaxed">
-                Invite bride and groom parents, siblings, and key coordinators as administrators. Assign granular roles (Owner, Admin, Event Manager) so everyone stays aligned without stepping on each other's work.
+              <p className="text-sm text-[#6E5056] leading-relaxed">
+                Invite parents, siblings, and key coordinators as co-owners or administrators with clear role-based permissions so everyone collaborates seamlessly.
               </p>
             </div>
           </div>
 
-          <div className="bg-white p-8 rounded-2xl border border-[#E8E1D5] space-y-6 hover:border-[#B69A69]/50 transition-all shadow-xs">
-            <div className="w-12 h-12 rounded-xl bg-[#FAF8F3] border border-[#E8E1D5] flex items-center justify-center text-[#B69A69]">
+          <div className="bg-[#FFFDF9] p-8 rounded-2xl border border-[#ECD8C4] space-y-5 hover:border-[#F4A51C]/50 transition-all shadow-xs">
+            <div className="w-12 h-12 rounded-xl bg-[#FFF5E6] border border-[#ECD8C4] flex items-center justify-center text-[#F4A51C]">
               <Bell className="w-6 h-6" />
             </div>
             <div className="space-y-2">
-              <span className="text-xs uppercase tracking-widest text-[#81796D] font-medium block">
-                03. Frictionless Communication
+              <span className="text-xs uppercase tracking-widest text-[#C99A45] font-semibold block">
+                03 · Frictionless Communication
               </span>
-              <h3 className="font-serif text-2xl text-[#282622] font-semibold">
+              <h3 className="font-serif text-2xl text-[#3B1620] font-semibold">
                 Keep Every Guest Informed
               </h3>
-              <p className="text-sm text-[#81796D] leading-relaxed">
-                Share one general invitation link on WhatsApp for effortless guest registration. Broadcast critical updates, weather advisories, venue gate changes, or shuttle timings straight to your guests&apos; mobile portal.
+              <p className="text-sm text-[#6E5056] leading-relaxed">
+                Share one general invitation link on WhatsApp for effortless guest registration. Broadcast critical updates, baraat departure timings, or venue gate notices straight to guests.
               </p>
             </div>
           </div>
 
-          <div className="bg-white p-8 rounded-2xl border border-[#E8E1D5] space-y-6 hover:border-[#B69A69]/50 transition-all shadow-xs">
-            <div className="w-12 h-12 rounded-xl bg-[#FAF8F3] border border-[#E8E1D5] flex items-center justify-center text-[#B69A69]">
+          <div className="bg-[#FFFDF9] p-8 rounded-2xl border border-[#ECD8C4] space-y-5 hover:border-[#477A50]/50 transition-all shadow-xs">
+            <div className="w-12 h-12 rounded-xl bg-[#477A50]/10 border border-[#477A50]/25 flex items-center justify-center text-[#477A50]">
               <UtensilsCrossed className="w-6 h-6" />
             </div>
             <div className="space-y-2">
-              <span className="text-xs uppercase tracking-widest text-[#81796D] font-medium block">
-                04. Real-Time Headcounts & Dietary
+              <span className="text-xs uppercase tracking-widest text-[#C99A45] font-semibold block">
+                04 · Real-Time Headcounts &amp; Dietary
               </span>
-              <h3 className="font-serif text-2xl text-[#282622] font-semibold">
+              <h3 className="font-serif text-2xl text-[#3B1620] font-semibold">
                 Know Your Numbers Before the Big Day
               </h3>
-              <p className="text-sm text-[#81796D] leading-relaxed">
-                Collect exact attendance per function. Track individual attendee names, vegetarian vs non-vegetarian preferences, and special dietary needs (Jain, gluten-free, allergies) so your caterers cook with pinpoint precision.
+              <p className="text-sm text-[#6E5056] leading-relaxed">
+                Collect exact attendance per function. Track individual attendee names, Pure Vegetarian vs Non-Veg preferences, and Jain or allergy notes so caterers serve with zero wastage.
               </p>
             </div>
           </div>
@@ -112,24 +186,25 @@ export function LandingPage({
       </section>
 
       {/* Interactive Dashboard Preview */}
-      <section className="py-16 md:py-20 bg-[#F2EDE3]/60 border-t border-b border-[#E8E1D5]">
+      <ScallopedBorderBand />
+      <section className="py-16 md:py-20 bg-[#FDF0EB] border-b border-[#ECD8C4]">
         <div className="max-w-7xl mx-auto px-6">
           <div className="text-center max-w-2xl mx-auto mb-10 space-y-3">
-            <span className="font-serif tracking-widest text-[#B69A69] text-xs font-semibold uppercase block">
+            <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs font-semibold uppercase block">
               Platform Experiences
             </span>
-            <h2 className="font-serif text-3xl sm:text-4xl text-[#282622] font-normal">
-              Three Dedicated Portals. One Harmonious System.
+            <h2 className="font-serif text-3xl sm:text-4xl text-[#3B1620] font-medium">
+              Three Dedicated Portals. One Harmonious Celebration.
             </h2>
 
-            <div className="inline-flex p-1 bg-white rounded-xl border border-[#E8E1D5] shadow-xs mt-4">
+            <div className="inline-flex p-1 bg-[#FFFDF9] rounded-xl border border-[#ECD8C4] shadow-xs mt-4">
               <button
                 type="button"
                 onClick={() => setActiveTab('couple')}
-                className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors ${
+                className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
                   activeTab === 'couple'
-                    ? 'bg-[#282622] text-[#FAF8F3]'
-                    : 'text-[#81796D] hover:text-[#282622]'
+                    ? 'bg-[#781B32] text-[#FFFDF9]'
+                    : 'text-[#6E5056] hover:text-[#3B1620]'
                 }`}
               >
                 Couple Dashboard
@@ -137,10 +212,10 @@ export function LandingPage({
               <button
                 type="button"
                 onClick={() => setActiveTab('admin')}
-                className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors ${
+                className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
                   activeTab === 'admin'
-                    ? 'bg-[#282622] text-[#FAF8F3]'
-                    : 'text-[#81796D] hover:text-[#282622]'
+                    ? 'bg-[#781B32] text-[#FFFDF9]'
+                    : 'text-[#6E5056] hover:text-[#3B1620]'
                 }`}
               >
                 Wedding Administration
@@ -148,10 +223,10 @@ export function LandingPage({
               <button
                 type="button"
                 onClick={() => setActiveTab('guest')}
-                className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors ${
+                className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
                   activeTab === 'guest'
-                    ? 'bg-[#282622] text-[#FAF8F3]'
-                    : 'text-[#81796D] hover:text-[#282622]'
+                    ? 'bg-[#781B32] text-[#FFFDF9]'
+                    : 'text-[#6E5056] hover:text-[#3B1620]'
                 }`}
               >
                 Guest Mobile Invitation
@@ -159,54 +234,62 @@ export function LandingPage({
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-[#E8E1D5] shadow-xl overflow-hidden p-6 sm:p-8">
+          <div className="bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] shadow-xl overflow-hidden p-6 sm:p-8">
             {activeTab === 'couple' && (
               <div className="space-y-6 animate-in fade-in duration-200">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E8E1D5] gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#ECD8C4] gap-4">
                   <div>
-                    <h4 className="font-serif text-2xl text-[#282622] font-medium">Your Weddings</h4>
-                    <p className="text-xs text-[#81796D]">Sign in to manage your ongoing celebrations and co-planned weddings</p>
+                    <h4 className="font-serif text-2xl text-[#3B1620] font-medium">Your Weddings</h4>
+                    <p className="text-xs text-[#6E5056]">
+                      Sign in to manage your celebrations and family-hosted events
+                    </p>
                   </div>
                   <button
                     type="button"
                     onClick={onStartPlanning}
-                    className="py-2 px-4 rounded-xl bg-[#282622] text-[#FAF8F3] text-xs font-medium self-start sm:self-auto"
+                    className="py-2 px-4 rounded-xl bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] text-xs font-semibold self-start sm:self-auto whitespace-nowrap transition-colors"
                   >
                     Sign In to Start Planning
                   </button>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="border border-[#E8E1D5] rounded-xl p-5 bg-[#FAF8F3] space-y-4">
+                  <div className="border border-[#ECD8C4] rounded-xl p-5 bg-[#FFF5E6] space-y-4">
                     <div className="flex items-start justify-between">
                       <div>
-                        <span className="text-[11px] uppercase tracking-wider text-[#B69A69] font-medium">Co-Owner Access</span>
-                        <h5 className="font-serif text-xl font-semibold text-[#282622] mt-0.5">Meera & Kabir</h5>
-                        <p className="text-xs text-[#81796D]">Taj Lake Palace, Udaipur · Dec 18, 2026</p>
+                        <span className="text-[11px] uppercase tracking-wider text-[#C62828] font-semibold">
+                          Co-Owner Access
+                        </span>
+                        <h5 className="font-serif text-xl font-semibold text-[#3B1620] mt-0.5">
+                          Meera &amp; Kabir
+                        </h5>
+                        <p className="text-xs text-[#6E5056]">Taj Lake Palace, Udaipur · Dec 18, 2026</p>
                       </div>
-                      <span className="text-xs text-[#83977B] font-medium">Active Planning</span>
+                      <span className="text-xs text-[#477A50] font-semibold">Active Planning</span>
                     </div>
-                    <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[#E8E1D5] text-xs text-[#81796D]">
-                      <div><strong className="text-[#282622]">5</strong> Events</div>
-                      <div><strong className="text-[#282622]">4</strong> Admins</div>
-                      <div><strong className="text-[#282622]">13</strong> Invited</div>
+                    <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[#ECD8C4] text-xs text-[#6E5056] tabular-nums">
+                      <div><strong className="text-[#3B1620]">5</strong> Functions</div>
+                      <div><strong className="text-[#3B1620]">4</strong> Admins</div>
+                      <div><strong className="text-[#3B1620]">13</strong> Invited</div>
                     </div>
                   </div>
 
-                  <div className="border border-dashed border-[#E8E1D5] rounded-xl p-6 flex flex-col items-center justify-center text-center space-y-3 bg-[#FAF8F3]/50">
-                    <div className="w-10 h-10 rounded-full bg-white border border-[#E8E1D5] flex items-center justify-center text-[#B69A69]">
+                  <div className="border border-dashed border-[#C99A45]/60 rounded-xl p-6 flex flex-col items-center justify-center text-center space-y-3 bg-[#FFF5E6]/60">
+                    <div className="w-10 h-10 rounded-full bg-[#FDF0EB] border border-[#ECD8C4] flex items-center justify-center text-[#F4A51C]">
                       <Sparkles className="w-4 h-4" />
                     </div>
                     <div>
-                      <p className="text-sm font-medium text-[#282622]">Plan your own celebration</p>
-                      <p className="text-xs text-[#81796D] max-w-xs mt-0.5">Sign in with your email and password to create your workspace.</p>
+                      <p className="text-sm font-semibold text-[#3B1620]">Plan your own celebration</p>
+                      <p className="text-xs text-[#6E5056] max-w-xs mt-0.5">
+                        Sign in with your email and password to launch your workspace.
+                      </p>
                     </div>
                     <button
                       type="button"
                       onClick={onStartPlanning}
-                      className="text-xs text-[#B69A69] font-medium hover:underline"
+                      className="text-xs text-[#C62828] font-semibold hover:underline"
                     >
-                      Sign In & Create Wedding &rarr;
+                      Sign In &amp; Create Wedding &rarr;
                     </button>
                   </div>
                 </div>
@@ -215,40 +298,42 @@ export function LandingPage({
 
             {activeTab === 'admin' && (
               <div className="space-y-6 animate-in fade-in duration-200">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E8E1D5] gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#ECD8C4] gap-4">
                   <div>
-                    <h4 className="font-serif text-2xl text-[#282622] font-medium">Wedding Administration</h4>
-                    <p className="text-xs text-[#81796D]">Real-time analytics for catering, family permissions, and RSVP completion</p>
+                    <h4 className="font-serif text-2xl text-[#3B1620] font-medium">Wedding Administration</h4>
+                    <p className="text-xs text-[#6E5056]">
+                      Real-time analytics for catering, family permissions, and RSVP completion
+                    </p>
                   </div>
                   <button
                     type="button"
                     onClick={onExploreWorkspace}
-                    className="py-2 px-4 rounded-xl bg-[#282622] text-[#FAF8F3] text-xs font-medium self-start sm:self-auto"
+                    className="py-2 px-4 rounded-xl bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] text-xs font-semibold self-start sm:self-auto whitespace-nowrap transition-colors"
                   >
                     Sign In for Admin Suite
                   </button>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                  <div className="p-4 bg-[#FAF8F3] rounded-xl border border-[#E8E1D5]">
-                    <span className="text-[10px] text-[#81796D] uppercase tracking-wider">Event Management</span>
-                    <p className="font-serif text-xl text-[#282622] font-semibold mt-1">Functions</p>
-                    <p className="text-[11px] text-[#81796D] mt-0.5">Custom sections & maps</p>
+                  <div className="p-4 bg-[#FFF5E6] rounded-xl border border-[#ECD8C4]">
+                    <span className="text-[10px] text-[#6E5056] uppercase tracking-wider">Event Management</span>
+                    <p className="font-serif text-xl text-[#3B1620] font-semibold mt-1">Functions</p>
+                    <p className="text-[11px] text-[#6E5056] mt-0.5">Custom sections &amp; maps</p>
                   </div>
-                  <div className="p-4 bg-[#FAF8F3] rounded-xl border border-[#E8E1D5]">
-                    <span className="text-[10px] text-[#81796D] uppercase tracking-wider">Streamlined Access</span>
-                    <p className="font-serif text-xl text-[#83977B] font-semibold mt-1">General Links</p>
-                    <p className="text-[11px] text-[#81796D] mt-0.5">Guest &amp; owner-only admin links</p>
+                  <div className="p-4 bg-[#FFF5E6] rounded-xl border border-[#ECD8C4]">
+                    <span className="text-[10px] text-[#6E5056] uppercase tracking-wider">Streamlined Access</span>
+                    <p className="font-serif text-xl text-[#477A50] font-semibold mt-1">General Links</p>
+                    <p className="text-[11px] text-[#6E5056] mt-0.5">Guest &amp; owner-only admin links</p>
                   </div>
-                  <div className="p-4 bg-[#FAF8F3] rounded-xl border border-[#E8E1D5]">
-                    <span className="text-[10px] text-[#81796D] uppercase tracking-wider">Food Precision</span>
-                    <p className="font-serif text-xl text-[#282622] font-semibold mt-1">Veg / Non-Veg</p>
-                    <p className="text-[11px] text-[#81796D] mt-0.5">Per-guest dietary tracking</p>
+                  <div className="p-4 bg-[#FFF5E6] rounded-xl border border-[#ECD8C4]">
+                    <span className="text-[10px] text-[#6E5056] uppercase tracking-wider">Food Precision</span>
+                    <p className="font-serif text-xl text-[#C62828] font-semibold mt-1">Veg / Non-Veg</p>
+                    <p className="text-[11px] text-[#6E5056] mt-0.5">Per-guest dietary tracking</p>
                   </div>
-                  <div className="p-4 bg-[#FAF8F3] rounded-xl border border-[#E8E1D5]">
-                    <span className="text-[10px] text-[#81796D] uppercase tracking-wider">Data Persistence</span>
-                    <p className="font-serif text-xl text-[#282622] font-semibold mt-1">Supabase</p>
-                    <p className="text-[11px] text-[#81796D] mt-0.5">PostgreSQL + Realtime</p>
+                  <div className="p-4 bg-[#FFF5E6] rounded-xl border border-[#ECD8C4]">
+                    <span className="text-[10px] text-[#6E5056] uppercase tracking-wider">Data Persistence</span>
+                    <p className="font-serif text-xl text-[#D93672] font-semibold mt-1">Supabase</p>
+                    <p className="text-[11px] text-[#6E5056] mt-0.5">PostgreSQL + Realtime</p>
                   </div>
                 </div>
               </div>
@@ -256,30 +341,38 @@ export function LandingPage({
 
             {activeTab === 'guest' && (
               <div className="space-y-6 animate-in fade-in duration-200">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E8E1D5] gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#ECD8C4] gap-4">
                   <div>
-                    <h4 className="font-serif text-2xl text-[#282622] font-medium">Digital Wedding Invitation</h4>
-                    <p className="text-xs text-[#81796D]">Personalized mobile experience delivered via shareable links</p>
+                    <h4 className="font-serif text-2xl text-[#3B1620] font-medium">Digital Wedding Invitation</h4>
+                    <p className="text-xs text-[#6E5056]">
+                      Personalized mobile experience delivered via shareable links
+                    </p>
                   </div>
                   <button
                     type="button"
                     onClick={onOpenGuestPreview}
-                    className="py-2 px-4 rounded-xl bg-[#282622] text-[#FAF8F3] text-xs font-medium self-start sm:self-auto"
+                    className="py-2 px-4 rounded-xl bg-[#D93672] text-[#FFFDF9] hover:bg-[#B8275D] text-xs font-semibold self-start sm:self-auto whitespace-nowrap transition-colors"
                   >
                     Open Guest Invite Lookup
                   </button>
                 </div>
 
-                <div className="max-w-md mx-auto bg-[#FAF8F3] border border-[#E8E1D5] rounded-2xl p-6 shadow-sm space-y-4">
-                  <div className="text-center space-y-1">
-                    <span className="font-serif tracking-widest text-[#B69A69] text-xs uppercase">Welcome</span>
-                    <h5 className="font-serif text-xl font-normal text-[#282622]">Personalized Guest Portal</h5>
-                    <p className="text-xs text-[#81796D]">View wedding functions, schedule details, and submit meal preferences</p>
+                <div className="max-w-md mx-auto bg-[#FFF5E6] border border-[#ECD8C4] rounded-2xl p-6 shadow-sm space-y-4 text-center">
+                  <div className="space-y-1">
+                    <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs uppercase font-semibold">
+                      Atithi Devo Bhava
+                    </span>
+                    <h5 className="font-serif text-xl font-medium text-[#3B1620]">
+                      Personalized Guest Portal
+                    </h5>
+                    <p className="text-xs text-[#6E5056]">
+                      View wedding functions, schedule details, and submit meal preferences
+                    </p>
                   </div>
                   <button
                     type="button"
                     onClick={onOpenGuestPreview}
-                    className="w-full py-2.5 bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] rounded-xl text-xs font-medium transition-colors"
+                    className="w-full py-2.5 bg-[#781B32] text-[#FFFDF9] hover:bg-[#5E1426] rounded-xl text-xs font-semibold transition-colors"
                   >
                     Enter Your Wedding Invite Link
                   </button>
@@ -290,23 +383,29 @@ export function LandingPage({
         </div>
       </section>
 
-      {/* Final Call to Action */}
-      <section className="py-16 md:py-20 max-w-5xl mx-auto px-6 text-center space-y-6">
-        <span className="font-serif tracking-widest text-[#B69A69] text-xs font-semibold uppercase block">
-          Begin Your Celebration
-        </span>
-        <h2 className="font-serif text-3xl sm:text-4xl text-[#282622] font-normal leading-tight">
-          Create a Wedding Experience Your Loved Ones Will Never Forget
-        </h2>
-        <div className="pt-2 flex justify-center gap-4">
-          <button
-            type="button"
-            onClick={onStartPlanning}
-            className="py-3 px-8 rounded-xl bg-[#282622] text-[#FAF8F3] hover:bg-[#1F1E1B] transition-all text-sm font-medium tracking-wide shadow-md flex items-center gap-2"
-          >
-            <span>Sign In & Start Planning</span>
-            <ArrowRight className="w-4 h-4 text-[#B69A69]" />
-          </button>
+      {/* Final Call to Action — Rich Deep Maroon Celebration Band */}
+      <section className="py-16 md:py-20 bg-[#781B32] text-[#FFFDF9]">
+        <div className="max-w-4xl mx-auto px-6 text-center space-y-6">
+          <MarigoldDivider tone="dark" />
+          <span className="font-serif tracking-[0.2em] text-[#F5C542] text-xs font-semibold uppercase block">
+            Begin Your Celebration
+          </span>
+          <h2 className="font-serif text-3xl sm:text-4xl text-[#FFFDF9] font-medium leading-tight">
+            Craft a Wedding Experience Your Loved Ones Will Cherish Forever
+          </h2>
+          <p className="text-sm text-[#FFF5E6]/85 max-w-xl mx-auto">
+            Bring the warmth of traditional Indian hospitality together with effortless modern coordination.
+          </p>
+          <div className="pt-2 flex justify-center gap-4">
+            <button
+              type="button"
+              onClick={onStartPlanning}
+              className="py-3 px-8 rounded-xl bg-[#F4A51C] text-[#3B1620] hover:bg-[#F5C542] transition-all text-sm font-semibold tracking-wide shadow-md flex items-center gap-2"
+            >
+              <span>Sign In &amp; Start Planning</span>
+              <ArrowRight className="w-4 h-4 text-[#781B32]" />
+            </button>
+          </div>
         </div>
       </section>
     </div>
