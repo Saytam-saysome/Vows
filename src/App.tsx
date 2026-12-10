@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { weddingStorage } from './services/storage';
 import { UserProfile, UserRole } from './types/wedding';
 
-import { SupabaseInfoModal } from './components/common/SupabaseInfoModal';
 import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
 import { AuthModal } from './components/auth/AuthModal';
@@ -46,7 +45,6 @@ export default function App() {
   // Modals
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isCreateWeddingOpen, setIsCreateWeddingOpen] = useState(false);
-  const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
 
   useEffect(() => {
     weddingStorage.initialize();
@@ -253,7 +251,6 @@ export default function App() {
             }}
             onBackToDashboard={() => setCurrentView('couple')}
             onLogout={handleLogout}
-            onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
             onWeddingDeleted={title => {
               setDeletedBanner(
                 `"${title}" and all associated guests, events, RSVPs, and announcements have been permanently deleted.`
@@ -300,11 +297,6 @@ export default function App() {
           setActiveWeddingId(newId);
           setCurrentView('admin');
         }}
-      />
-
-      <SupabaseInfoModal
-        isOpen={isSupabaseModalOpen}
-        onClose={() => setIsSupabaseModalOpen(false)}
       />
     </div>
   );

@@ -32,7 +32,6 @@ interface AdminWorkspaceProps {
   onSwitchWedding: (newWeddingId: string) => void;
   onBackToDashboard: () => void;
   onLogout: () => void;
-  onOpenSupabaseModal: () => void;
   onWeddingDeleted: (weddingTitle: string) => void;
 }
 
@@ -42,7 +41,6 @@ export function AdminWorkspace({
   onSwitchWedding,
   onBackToDashboard,
   onLogout,
-  onOpenSupabaseModal,
   onWeddingDeleted,
 }: AdminWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<string>('overview');
@@ -332,7 +330,6 @@ export function AdminWorkspace({
               {activeTab === 'settings' && (
                 <SettingsTab
                   wedding={wedding}
-                  onOpenSupabaseModal={onOpenSupabaseModal}
                   onWeddingDeleted={onWeddingDeleted}
                 />
               )}

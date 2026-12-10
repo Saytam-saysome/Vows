@@ -2,10 +2,6 @@ import { useState } from 'react';
 import {
   Save,
   Check,
-  Building2,
-  DollarSign,
-  Briefcase,
-  Database,
   Trash2,
   AlertTriangle,
 } from 'lucide-react';
@@ -14,13 +10,11 @@ import { weddingStorage } from '../../../services/storage';
 
 interface SettingsTabProps {
   wedding: Wedding;
-  onOpenSupabaseModal: () => void;
   onWeddingDeleted?: (weddingTitle: string) => void;
 }
 
 export function SettingsTab({
   wedding,
-  onOpenSupabaseModal,
   onWeddingDeleted,
 }: SettingsTabProps) {
   const userRole = weddingStorage.getUserRoleForWedding(wedding.id);
@@ -85,7 +79,7 @@ export function SettingsTab({
       <div className="pb-4 border-b border-[#ECD8C4]">
         <h3 className="font-serif text-2xl text-[#3B1620] font-semibold">Workspace Settings</h3>
         <p className="text-xs text-[#6E5056]">
-          Configure general wedding metadata, view future roadmap modules, and review database architecture.
+          Configure general wedding details and manage your wedding workspace.
         </p>
       </div>
 
@@ -179,94 +173,6 @@ export function SettingsTab({
             <Save className="w-3.5 h-3.5 text-[#F5C542]" />
             <span>{isSaving ? 'Saving...' : 'Update Wedding Details'}</span>
           </button>
-        </div>
-      </div>
-
-      {/* Database & Supabase Integration Box */}
-      <div className="bg-[#FFFDF9] p-6 rounded-2xl border border-[#ECD8C4] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Database className="w-4 h-4 text-[#F4A51C]" />
-            <h4 className="font-serif text-lg font-semibold text-[#3B1620]">
-              Supabase &amp; PostgreSQL Relational Engine
-            </h4>
-          </div>
-          <p className="text-xs text-[#6E5056] max-w-lg leading-relaxed">
-            All tables (profiles, weddings, events, guest parties, RSVPs, individual attendees) are structured according to strict relational integrity rules.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={onOpenSupabaseModal}
-          className="px-4 py-2 border border-[#ECD8C4] hover:border-[#C62828] bg-[#FFF5E6] rounded-xl text-xs font-medium text-[#3B1620] transition-colors whitespace-nowrap self-start sm:self-auto"
-        >
-          View DDL &amp; Connection Blueprint
-        </button>
-      </div>
-
-      {/* Future Roadmap Architecture (§11) */}
-      <div className="space-y-4 pt-2">
-        <div>
-          <h4 className="font-serif text-xl font-semibold text-[#3B1620]">
-            Future Architecture Roadmap (§11)
-          </h4>
-          <p className="text-xs text-[#6E5056]">
-            Structured database contracts ready to activate without rebuilding core models:
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
-          {/* Module A */}
-          <div className="p-5 bg-[#FDF0EB] rounded-2xl border border-[#ECD8C4] space-y-3">
-            <div className="w-10 h-10 rounded-xl bg-[#FFFDF9] border border-[#ECD8C4] flex items-center justify-center text-[#C62828]">
-              <Building2 className="w-5 h-5" />
-            </div>
-            <div className="space-y-1">
-              <span className="text-[10px] uppercase font-semibold text-[#6E5056]">Module A</span>
-              <h5 className="font-serif text-base font-semibold text-[#3B1620]">
-                Accommodation &amp; Room Allocation
-              </h5>
-              <p className="text-[#6E5056] leading-relaxed">
-                Hotel room inventories, check-in/out timestamps, lake-view suite allotments, and family-wise wing groupings.
-              </p>
-            </div>
-            <span className="text-[10px] text-[#6E5056] italic block">Schema staged in backend</span>
-          </div>
-
-          {/* Module B */}
-          <div className="p-5 bg-[#FDF0EB] rounded-2xl border border-[#ECD8C4] space-y-3">
-            <div className="w-10 h-10 rounded-xl bg-[#FFFDF9] border border-[#ECD8C4] flex items-center justify-center text-[#F4A51C]">
-              <DollarSign className="w-5 h-5" />
-            </div>
-            <div className="space-y-1">
-              <span className="text-[10px] uppercase font-semibold text-[#6E5056]">Module B</span>
-              <h5 className="font-serif text-base font-semibold text-[#3B1620]">
-                Budget &amp; Expense Tracking
-              </h5>
-              <p className="text-[#6E5056] leading-relaxed">
-                Total wedding budget, function-wise allocations, milestone payment schedules, and currency ledgers.
-              </p>
-            </div>
-            <span className="text-[10px] text-[#6E5056] italic block">Schema staged in backend</span>
-          </div>
-
-          {/* Module C */}
-          <div className="p-5 bg-[#FDF0EB] rounded-2xl border border-[#ECD8C4] space-y-3">
-            <div className="w-10 h-10 rounded-xl bg-[#FFFDF9] border border-[#ECD8C4] flex items-center justify-center text-[#D93672]">
-              <Briefcase className="w-5 h-5" />
-            </div>
-            <div className="space-y-1">
-              <span className="text-[10px] uppercase font-semibold text-[#6E5056]">Module C</span>
-              <h5 className="font-serif text-base font-semibold text-[#3B1620]">
-                Vendor &amp; Crew Management
-              </h5>
-              <p className="text-[#6E5056] leading-relaxed">
-                Caterers, floral decorators, documentary photographers, makeup artists, and logistics fleet coordinators.
-              </p>
-            </div>
-            <span className="text-[10px] text-[#6E5056] italic block">Schema staged in backend</span>
-          </div>
         </div>
       </div>
 
