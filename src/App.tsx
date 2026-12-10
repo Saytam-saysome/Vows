@@ -41,7 +41,6 @@ export default function App() {
   const [activeWeddingId, setActiveWeddingId] = useState<string>(() =>
     weddingStorage.getActiveWeddingId()
   );
-  const [isGuestPreviewFromAdmin, setIsGuestPreviewFromAdmin] = useState(false);
   const [deletedBanner, setDeletedBanner] = useState<string | null>(null);
 
   // Modals
@@ -68,7 +67,6 @@ export default function App() {
       const parsed = parseInviteLandingFromUrl();
       setInviteLanding(parsed);
       if (!parsed) {
-        setIsGuestPreviewFromAdmin(false);
         setCurrentView(weddingStorage.getCurrentUser() ? 'couple' : 'entry');
       }
     };
@@ -106,7 +104,6 @@ export default function App() {
     await weddingStorage.logout();
     setCurrentUser(null);
     setInviteLanding(null);
-    setIsGuestPreviewFromAdmin(false);
     if (window.location.search) {
       window.history.pushState({}, '', '/');
     }
@@ -119,7 +116,6 @@ export default function App() {
     setInviteLanding(null);
     weddingStorage.setActiveWeddingId(joinedWeddingId);
     setActiveWeddingId(joinedWeddingId);
-    setIsGuestPreviewFromAdmin(false);
     setCurrentView(assignedRole === 'guest' ? 'guest' : 'admin');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -138,7 +134,6 @@ export default function App() {
     weddingStorage.setActiveWeddingId(wId);
     setActiveWeddingId(wId);
     if (role === 'guest') {
-      setIsGuestPreviewFromAdmin(false);
       setCurrentView('guest');
     } else {
       setCurrentView('admin');
@@ -146,10 +141,9 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleOpenGuestDashboard = (wId: string, fromAdmin = false) => {
+  const handleOpenGuestDashboard = (wId: string) => {
     weddingStorage.setActiveWeddingId(wId);
     setActiveWeddingId(wId);
-    setIsGuestPreviewFromAdmin(fromAdmin);
     setCurrentView('guest');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -158,12 +152,7 @@ export default function App() {
     if (window.location.search) {
       window.history.replaceState({}, '', '/');
     }
-    if (currentUser) {
-      setCurrentView(isGuestPreviewFromAdmin ? 'admin' : 'couple');
-    } else {
-      setCurrentView('entry');
-    }
-    setIsGuestPreviewFromAdmin(false);
+    setCurrentView(currentUser ? 'couple' : 'entry');
   };
 
   // Dedicated Public Invitation Landing Flow (?guest_invite= or ?admin_invite=)
@@ -206,7 +195,6 @@ export default function App() {
               setIsAuthOpen(true);
             }
           }}
-          onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
         />
       )}
 
@@ -235,13 +223,8 @@ export default function App() {
                   setIsAuthOpen(true);
                 }
               }}
-              onOpenGuestPreview={() => {
-                if (currentUser && activeWeddingId) {
-                  const role = weddingStorage.getUserRoleForWedding(activeWeddingId, currentUser);
-                  handleOpenGuestDashboard(activeWeddingId, role !== 'guest');
-                } else {
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }
+              onOpenGuestInvite={() => {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               sampleWedding={weddingStorage.getWeddingById(activeWeddingId)}
             />
@@ -252,11 +235,9 @@ export default function App() {
           <CoupleDashboard
             currentUser={currentUser}
             onOpenWedding={handleOpenWeddingWorkspace}
-            onOpenGuestDashboard={wId => handleOpenGuestDashboard(wId, false)}
+            onOpenGuestDashboard={wId => handleOpenGuestDashboard(wId)}
             onCreateNewWedding={() => setIsCreateWeddingOpen(true)}
-            onOpenGuestPreview={wId => handleOpenGuestDashboard(wId, true)}
             onLogout={handleLogout}
-            onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
             deletedBanner={deletedBanner}
             onDismissDeletedBanner={() => setDeletedBanner(null)}
           />
@@ -272,16 +253,6 @@ export default function App() {
             }}
             onBackToDashboard={() => setCurrentView('couple')}
             onLogout={handleLogout}
-            onOpenGuestPortal={() => handleOpenGuestDashboard(activeWeddingId, true)}
-            onPreviewGuestInviteLink={token => {
-              window.history.pushState(
-                {},
-                '',
-                `/?guest_invite=${encodeURIComponent(token)}`
-              );
-              setInviteLanding({ mode: 'guest', token });
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
             onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
             onWeddingDeleted={title => {
               setDeletedBanner(
@@ -295,7 +266,6 @@ export default function App() {
         {currentView === 'guest' && (
           <GuestPortal
             weddingId={activeWeddingId}
-            isPreviewFromAdmin={isGuestPreviewFromAdmin}
             onExitGuestView={handleExitGuestView}
           />
         )}

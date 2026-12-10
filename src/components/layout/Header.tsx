@@ -1,4 +1,4 @@
-import { User, LogOut, Database } from 'lucide-react';
+import { User, LogOut } from 'lucide-react';
 import { UserProfile } from '../../types/wedding';
 
 interface HeaderProps {
@@ -9,7 +9,6 @@ interface HeaderProps {
   onNavigateFeatures: () => void;
   onNavigateHowItWorks: () => void;
   onNavigateDashboard: () => void;
-  onOpenSupabaseModal: () => void;
 }
 
 export function Header({
@@ -20,7 +19,6 @@ export function Header({
   onNavigateFeatures,
   onNavigateHowItWorks,
   onNavigateDashboard,
-  onOpenSupabaseModal,
 }: HeaderProps) {
   return (
     <header className="sticky top-0 z-40 bg-[#FFFDF9]/95 backdrop-blur-md border-b border-[#ECD8C4] transition-all">
@@ -52,13 +50,6 @@ export function Header({
             className="hover:text-[#C62828] transition-colors whitespace-nowrap shrink-0"
           >
             Features
-          </button>
-          <button
-            onClick={onOpenSupabaseModal}
-            className="hover:text-[#C62828] transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
-          >
-            <Database className="w-3.5 h-3.5 text-[#F4A51C]" />
-            <span>Supabase</span>
           </button>
         </nav>
 

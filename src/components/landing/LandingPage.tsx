@@ -13,7 +13,7 @@ import { MarigoldDivider, ScallopedBorderBand, JharokhaArchOverlay } from '../co
 interface LandingPageProps {
   onStartPlanning: () => void;
   onExploreWorkspace: () => void;
-  onOpenGuestPreview: () => void;
+  onOpenGuestInvite: () => void;
   sampleWedding?: Wedding;
 }
 
@@ -47,7 +47,7 @@ const CEREMONY_SHOWCASE = [
 export function LandingPage({
   onStartPlanning,
   onExploreWorkspace,
-  onOpenGuestPreview,
+  onOpenGuestInvite,
 }: LandingPageProps) {
   const [activeTab, setActiveTab] = useState<'couple' | 'admin' | 'guest'>('couple');
 
@@ -350,7 +350,7 @@ export function LandingPage({
                   </div>
                   <button
                     type="button"
-                    onClick={onOpenGuestPreview}
+                    onClick={onOpenGuestInvite}
                     className="py-2 px-4 rounded-xl bg-[#D93672] text-[#FFFDF9] hover:bg-[#B8275D] text-xs font-semibold self-start sm:self-auto whitespace-nowrap transition-colors"
                   >
                     Open Guest Invite Lookup
@@ -371,7 +371,7 @@ export function LandingPage({
                   </div>
                   <button
                     type="button"
-                    onClick={onOpenGuestPreview}
+                    onClick={onOpenGuestInvite}
                     className="w-full py-2.5 bg-[#781B32] text-[#FFFDF9] hover:bg-[#5E1426] rounded-xl text-xs font-semibold transition-colors"
                   >
                     Enter Your Wedding Invite Link

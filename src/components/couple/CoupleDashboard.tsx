@@ -6,7 +6,6 @@ import {
   ArrowRight,
   Search,
   LogOut,
-  Database,
   CheckCircle2,
   X,
 } from 'lucide-react';
@@ -19,9 +18,7 @@ interface CoupleDashboardProps {
   onOpenWedding: (weddingId: string) => void;
   onOpenGuestDashboard: (weddingId: string) => void;
   onCreateNewWedding: () => void;
-  onOpenGuestPreview: (weddingId: string) => void;
   onLogout: () => void;
-  onOpenSupabaseModal: () => void;
   deletedBanner?: string | null;
   onDismissDeletedBanner?: () => void;
 }
@@ -31,9 +28,7 @@ export function CoupleDashboard({
   onOpenWedding,
   onOpenGuestDashboard,
   onCreateNewWedding,
-  onOpenGuestPreview,
   onLogout,
-  onOpenSupabaseModal,
   deletedBanner,
   onDismissDeletedBanner,
 }: CoupleDashboardProps) {
@@ -93,15 +88,6 @@ export function CoupleDashboard({
             </div>
 
             <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
-              <button
-                type="button"
-                onClick={onOpenSupabaseModal}
-                className="py-2.5 px-4 rounded-xl border border-[#ECD8C4] bg-[#FFF5E6] hover:border-[#C99A45] text-xs font-medium text-[#3B1620] flex items-center gap-1.5 transition-colors whitespace-nowrap"
-              >
-                <Database className="w-3.5 h-3.5 text-[#F4A51C]" />
-                <span>Database</span>
-              </button>
-
               <button
                 type="button"
                 onClick={onCreateNewWedding}
@@ -356,23 +342,14 @@ export function CoupleDashboard({
                           <ArrowRight className="w-3.5 h-3.5 text-[#F5C542]" />
                         </button>
                       ) : (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => onOpenWedding(wedding.id)}
-                            className="flex-1 py-2.5 px-4 rounded-xl bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5"
-                          >
-                            <span>Open Workspace</span>
-                            <ArrowRight className="w-3.5 h-3.5 text-[#F5C542]" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onOpenGuestPreview(wedding.id)}
-                            className="py-2.5 px-3 rounded-xl border border-[#ECD8C4] hover:border-[#D93672] hover:bg-[#FDF0EB] text-[#781B32] text-xs font-medium transition-colors whitespace-nowrap"
-                          >
-                            Guest View
-                          </button>
-                        </>
+                        <button
+                          type="button"
+                          onClick={() => onOpenWedding(wedding.id)}
+                          className="flex-1 py-2.5 px-4 rounded-xl bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5"
+                        >
+                          <span>Open Workspace</span>
+                          <ArrowRight className="w-3.5 h-3.5 text-[#F5C542]" />
+                        </button>
                       )}
                     </div>
                   </div>

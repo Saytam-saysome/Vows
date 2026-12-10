@@ -20,20 +20,15 @@ import { FloralCornerFlourish, JharokhaArchOverlay, MarigoldDivider } from '../c
 
 interface GuestPortalProps {
   weddingId: string;
-  isPreviewFromAdmin?: boolean;
   onExitGuestView?: () => void;
 }
 
 export function GuestPortal({
   weddingId,
-  isPreviewFromAdmin = false,
   onExitGuestView,
 }: GuestPortalProps) {
   const [wedding, setWedding] = useState<Wedding | undefined>(() =>
     weddingStorage.getWeddingById(weddingId)
-  );
-  const [guestParties, setGuestParties] = useState<GuestParty[]>(() =>
-    isPreviewFromAdmin ? weddingStorage.getGuestParties(weddingId) : []
   );
   const [activeGuest, setActiveGuest] = useState<GuestParty | undefined>(undefined);
   const [portalEvents, setPortalEvents] = useState<WeddingEvent[]>(() =>
@@ -67,36 +62,14 @@ export function GuestPortal({
       setPortalRsvps(rsvpList);
       setIsSyncing(weddingStorage.isLoading());
 
-      if (isPreviewFromAdmin) {
-        setGuestParties(parties);
-        setActiveGuest(prev => {
-          if (prev && prev.id !== '__preview__') {
-            const matched = parties.find(g => g.id === prev.id);
-            if (matched) return matched;
-          }
-          if (parties.length > 0) return parties[0];
-          return {
-            id: '__preview__',
-            weddingId,
-            primaryName: 'Guest Preview',
-            phone: '',
-            maxAttendees: 4,
-            invitationToken: '',
-            inviteStatus: 'created',
-            invitedEventIds: evts.filter(e => e.isPublished).map(e => e.id),
-            createdAt: new Date().toISOString(),
-          };
-        });
-      } else {
-        const currentGuest = weddingStorage.getGuestPartyForCurrentUser(weddingId) || parties[0];
-        setActiveGuest(currentGuest);
-      }
+      const currentGuest = weddingStorage.getGuestPartyForCurrentUser(weddingId) || parties[0];
+      setActiveGuest(currentGuest);
     };
 
     syncPortalState();
     window.addEventListener('vows_database_change', syncPortalState);
     return () => window.removeEventListener('vows_database_change', syncPortalState);
-  }, [weddingId, isPreviewFromAdmin]);
+  }, [weddingId]);
 
   if (isSyncing && !wedding) {
     return (
@@ -109,20 +82,16 @@ export function GuestPortal({
     );
   }
 
-  if (!wedding || (!isPreviewFromAdmin && !activeGuest)) {
+  if (!wedding || !activeGuest) {
     return (
       <div className="min-h-screen bg-[#FFF5E6] flex items-center justify-center p-6 text-center">
         <div className="max-w-md bg-[#FFFDF9] p-8 rounded-3xl border border-[#ECD8C4] space-y-4 shadow-sm">
           <div className="w-12 h-12 rounded-2xl bg-[#FDF0EB] border border-[#ECD8C4] text-[#C62828] flex items-center justify-center mx-auto">
             <ShieldAlert className="w-5 h-5" />
           </div>
-          <h2 className="font-serif text-2xl text-[#3B1620]">
-            {isPreviewFromAdmin ? 'No Wedding Selected' : 'Guest Access Unavailable'}
-          </h2>
+          <h2 className="font-serif text-2xl text-[#3B1620]">Guest Access Unavailable</h2>
           <p className="text-xs text-[#6E5056] leading-relaxed">
-            {isPreviewFromAdmin
-              ? 'Select a wedding workspace to preview the Guest Dashboard.'
-              : 'You do not currently have an active guest profile for this celebration. Please join through the General Guest Invitation Link shared by the hosts.'}
+            You do not currently have an active guest profile for this celebration. Please join through the General Guest Invitation Link shared by the hosts.
           </p>
           {onExitGuestView && (
             <button
@@ -138,8 +107,7 @@ export function GuestPortal({
     );
   }
 
-  const effectiveGuest: GuestParty = activeGuest!;
-  const isSyntheticPreview = effectiveGuest.id === '__preview__';
+  const effectiveGuest: GuestParty = activeGuest;
 
   const invitedEvents = portalEvents.filter(
     e =>
@@ -165,27 +133,6 @@ export function GuestPortal({
           </span>
           <span className="text-[#6E5056]">·</span>
           <span className="text-[#3B1620] font-semibold">{effectiveGuest.primaryName}</span>
-          {isPreviewFromAdmin && isSyntheticPreview && (
-            <span className="text-[11px] text-[#781B32] bg-[#FDF0EB] border border-[#ECD8C4] px-2 py-0.5 rounded-md">
-              Preview Mode (No Guests Joined Yet)
-            </span>
-          )}
-          {isPreviewFromAdmin && guestParties.length > 1 && (
-            <select
-              value={effectiveGuest.id}
-              onChange={e => {
-                const selected = guestParties.find(g => g.id === e.target.value);
-                if (selected) setActiveGuest(selected);
-              }}
-              className="ml-2 bg-[#FFF5E6] border border-[#ECD8C4] rounded-lg px-2 py-1 text-[11px] font-medium text-[#3B1620] outline-none"
-            >
-              {guestParties.map(g => (
-                <option key={g.id} value={g.id}>
-                  Switch Preview: {g.primaryName}
-                </option>
-              ))}
-            </select>
-          )}
         </div>
 
         {onExitGuestView && (
@@ -194,7 +141,7 @@ export function GuestPortal({
             onClick={onExitGuestView}
             className="text-[#781B32] hover:text-[#C62828] underline text-xs font-medium whitespace-nowrap"
           >
-            &larr; {isPreviewFromAdmin ? 'Back to Admin Suite' : 'Back to Your Weddings'}
+            &larr; Back to Your Weddings
           </button>
         )}
       </div>
@@ -497,15 +444,13 @@ export function GuestPortal({
                   </div>
                 ))}
 
-                {!isSyntheticPreview && (
-                  <button
-                    type="button"
-                    onClick={() => setRsvpEvent(selectedEventDetail)}
-                    className="w-full py-2.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors"
-                  >
-                    Submit RSVP for This Event
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setRsvpEvent(selectedEventDetail)}
+                  className="w-full py-2.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors"
+                >
+                  Submit RSVP for This Event
+                </button>
               </div>
             ) : invitedEvents.length === 0 ? (
               <div className="p-10 text-center bg-[#FFFDF9] rounded-3xl border border-dashed border-[#ECD8C4] text-xs text-[#6E5056]">
@@ -565,15 +510,13 @@ export function GuestPortal({
                         View Full Schedule &rarr;
                       </button>
 
-                      {!isSyntheticPreview && (
-                        <button
-                          type="button"
-                          onClick={() => setRsvpEvent(evt)}
-                          className="py-1.5 px-3.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold"
-                        >
-                          {rsvp ? 'Edit RSVP' : 'Submit RSVP'}
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => setRsvpEvent(evt)}
+                        className="py-1.5 px-3.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold"
+                      >
+                        {rsvp ? 'Edit RSVP' : 'Submit RSVP'}
+                      </button>
                     </div>
                   </div>
                 );
@@ -631,9 +574,7 @@ export function GuestPortal({
                 {effectiveGuest.primaryName}
               </h3>
               <p className="text-xs text-[#6E5056]">
-                {isSyntheticPreview
-                  ? 'Preview mode: share your General Guest Invitation Link from Invitations & Links so guests can register and submit live RSVPs.'
-                  : 'Manage your attendance and culinary preferences for each celebration. Changes update live for the couple.'}
+                Manage your attendance and culinary preferences for each celebration. Changes update live for the couple.
               </p>
             </div>
 
@@ -695,15 +636,13 @@ export function GuestPortal({
                       </div>
                     )}
 
-                    {!isSyntheticPreview && (
-                      <button
-                        type="button"
-                        onClick={() => setRsvpEvent(evt)}
-                        className="w-full py-2 bg-[#FDF0EB] hover:bg-[#F9E8D9] border border-[#ECD8C4] rounded-xl text-xs font-semibold text-[#781B32] transition-colors"
-                      >
-                        {rsvp ? 'Edit RSVP & Meal Preferences' : 'Submit RSVP'}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setRsvpEvent(evt)}
+                      className="w-full py-2 bg-[#FDF0EB] hover:bg-[#F9E8D9] border border-[#ECD8C4] rounded-xl text-xs font-semibold text-[#781B32] transition-colors"
+                    >
+                      {rsvp ? 'Edit RSVP & Meal Preferences' : 'Submit RSVP'}
+                    </button>
                   </div>
                 );
               })}
@@ -713,7 +652,7 @@ export function GuestPortal({
       </div>
 
       {/* RSVP Submission Modal */}
-      {rsvpEvent && !isSyntheticPreview && (
+      {rsvpEvent && (
         <GuestRSVPModal
           isOpen={true}
           onClose={() => setRsvpEvent(null)}

@@ -7,7 +7,6 @@ import {
   Send,
   Settings,
   ChevronDown,
-  ExternalLink,
   Menu,
   X,
   BarChart3,
@@ -33,8 +32,6 @@ interface AdminWorkspaceProps {
   onSwitchWedding: (newWeddingId: string) => void;
   onBackToDashboard: () => void;
   onLogout: () => void;
-  onOpenGuestPortal: () => void;
-  onPreviewGuestInviteLink: (token: string) => void;
   onOpenSupabaseModal: () => void;
   onWeddingDeleted: (weddingTitle: string) => void;
 }
@@ -45,8 +42,6 @@ export function AdminWorkspace({
   onSwitchWedding,
   onBackToDashboard,
   onLogout,
-  onOpenGuestPortal,
-  onPreviewGuestInviteLink,
   onOpenSupabaseModal,
   onWeddingDeleted,
 }: AdminWorkspaceProps) {
@@ -217,16 +212,6 @@ export function AdminWorkspace({
         <div className="flex items-center gap-2.5">
           <button
             type="button"
-            onClick={onOpenGuestPortal}
-            className="py-1.5 px-3 bg-[#FDF0EB] hover:bg-[#F9E8D9] border border-[#ECD8C4] text-[#781B32] rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap"
-            title="Preview Guest Dashboard"
-          >
-            <ExternalLink className="w-3.5 h-3.5 text-[#D93672]" />
-            <span className="hidden sm:inline">Preview Guest Portal</span>
-          </button>
-
-          <button
-            type="button"
             onClick={onBackToDashboard}
             className="py-1.5 px-3 border border-[#ECD8C4] hover:border-[#C62828] text-[#6E5056] hover:text-[#C62828] rounded-xl text-xs transition-colors flex items-center gap-1.5 whitespace-nowrap"
             title="Return to Couple Hub"
@@ -340,12 +325,7 @@ export function AdminWorkspace({
 
               {activeTab === 'announcements' && <AnnouncementsTab wedding={wedding} />}
 
-              {activeTab === 'invitations' && (
-                <InvitationsTab
-                  wedding={wedding}
-                  onPreviewGuestLink={onPreviewGuestInviteLink}
-                />
-              )}
+              {activeTab === 'invitations' && <InvitationsTab wedding={wedding} />}
 
               {activeTab === 'analytics' && <AnalyticsTab wedding={wedding} />}
 

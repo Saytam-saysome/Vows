@@ -9,7 +9,6 @@ import {
   Link2,
   Trash2,
   Lock,
-  ExternalLink,
   AlertCircle,
 } from 'lucide-react';
 import { Wedding } from '../../../types/wedding';
@@ -17,10 +16,9 @@ import { weddingStorage } from '../../../services/storage';
 
 interface InvitationsTabProps {
   wedding: Wedding;
-  onPreviewGuestLink?: (token: string) => void;
 }
 
-export function InvitationsTab({ wedding, onPreviewGuestLink }: InvitationsTabProps) {
+export function InvitationsTab({ wedding }: InvitationsTabProps) {
   const userRole = weddingStorage.getUserRoleForWedding(wedding.id);
   const isOwner = userRole === 'owner';
   const canManageGuestLink = userRole === 'owner' || userRole === 'admin';
@@ -209,17 +207,6 @@ export function InvitationsTab({ wedding, onPreviewGuestLink }: InvitationsTabPr
                     <Share2 className="w-3.5 h-3.5" />
                     <span>WhatsApp</span>
                   </a>
-
-                  {onPreviewGuestLink && (
-                    <button
-                      type="button"
-                      onClick={() => onPreviewGuestLink(guestInvite.token)}
-                      className="px-3.5 py-2 bg-[#D93672] text-[#FFFDF9] hover:bg-[#B8275D] rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5 text-[#F5C542]" />
-                      <span>Open</span>
-                    </button>
-                  )}
                 </div>
               </div>
 
