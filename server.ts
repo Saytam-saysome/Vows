@@ -414,7 +414,7 @@ async function ensureUserProfile(
       const legacyPayload: Record<string, any> = {
         id: user.id,
         full_name: fullName,
-        phone: rawPhone || `email:${user.id.slice(0, 12)}`,
+        phone: rawPhone || null,
       };
       res = await sb.from('profiles').insert(legacyPayload).select('*').single();
     }
@@ -759,13 +759,13 @@ async function startServer() {
           sb.from('activity_logs').select('*').in('wedding_id', staffWeddingIds).order('created_at', { ascending: false }).limit(100),
           adminWeddingIds.length > 0
             ? sb
-                .from('guest_invitations')
-                .select('*')
-                .in('wedding_id', adminWeddingIds)
-                .is('guest_party_id', null)
-                .is('revoked_at', null)
-                .neq('status', 'revoked')
-                .order('created_at', { ascending: false })
+              .from('guest_invitations')
+              .select('*')
+              .in('wedding_id', adminWeddingIds)
+              .is('guest_party_id', null)
+              .is('revoked_at', null)
+              .neq('status', 'revoked')
+              .order('created_at', { ascending: false })
             : Promise.resolve({ data: [] as any[], error: null }),
         ]);
 
@@ -2259,13 +2259,13 @@ async function startServer() {
       const normalizedAttendees =
         status === 'attending' && Array.isArray(attendees)
           ? attendees.slice(0, gpRow.max_attendees).map((a: any) => ({
-              name: String(a.name || '').trim() || 'Guest',
-              food_preference: ['veg', 'non_veg', 'special'].includes(a.foodPreference)
-                ? a.foodPreference
-                : 'veg',
-              dietary_notes: String(a.dietaryNotes || '').trim() || null,
-              is_child: Boolean(a.isChild),
-            }))
+            name: String(a.name || '').trim() || 'Guest',
+            food_preference: ['veg', 'non_veg', 'special'].includes(a.foodPreference)
+              ? a.foodPreference
+              : 'veg',
+            dietary_notes: String(a.dietaryNotes || '').trim() || null,
+            is_child: Boolean(a.isChild),
+          }))
           : [];
 
       const { data: rsvpRow, error: rsvpErr } = await sb
@@ -2305,8 +2305,8 @@ async function startServer() {
         status === 'attending'
           ? `Confirmed ${normalizedAttendees.length} guests for ${evtRow.name}`
           : status === 'maybe'
-          ? `Marked Maybe for ${evtRow.name}`
-          : `Declined invitation for ${evtRow.name}`;
+            ? `Marked Maybe for ${evtRow.name}`
+            : `Declined invitation for ${evtRow.name}`;
       await writeActivityLog(sb, gpRow.wedding_id, gpRow.primary_name, 'Submitted RSVP', desc);
 
       res.json({ rsvp: mapRsvp(rsvpRow, insertedAttendees) });

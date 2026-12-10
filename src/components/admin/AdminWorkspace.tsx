@@ -273,7 +273,7 @@ export function AdminWorkspace({
               <div className="truncate">
                 <p className="font-medium text-[#3B1620] truncate">{currentUser.fullName}</p>
                 <p className="text-[10px] text-[#6E5056] truncate">
-                  {currentUser.email || currentUser.phone}
+                  {currentUser.email || (currentUser.phone && !currentUser.phone.startsWith('email:') ? currentUser.phone : '')}
                 </p>
               </div>
             </div>

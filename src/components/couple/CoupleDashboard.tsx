@@ -76,7 +76,7 @@ export function CoupleDashboard({
                 </span>
                 <span className="text-xs text-[#6E5056]">·</span>
                 <span className="text-xs text-[#6E5056]">
-                  {currentUser.email || currentUser.phone}
+                  {currentUser.email || (currentUser.phone && !currentUser.phone.startsWith('email:') ? currentUser.phone : '')}
                 </span>
               </div>
               <h1 className="font-serif text-3xl sm:text-4xl text-[#3B1620] font-medium">
@@ -115,33 +115,30 @@ export function CoupleDashboard({
                 <button
                   type="button"
                   onClick={() => setFilter('all')}
-                  className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-                    filter === 'all'
+                  className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${filter === 'all'
                       ? 'bg-[#FFFDF9] text-[#781B32] font-semibold shadow-xs'
                       : 'text-[#6E5056] hover:text-[#3B1620]'
-                  }`}
+                    }`}
                 >
                   Your Weddings ({userWeddings.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setFilter('upcoming')}
-                  className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-                    filter === 'upcoming'
+                  className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${filter === 'upcoming'
                       ? 'bg-[#FFFDF9] text-[#781B32] font-semibold shadow-xs'
                       : 'text-[#6E5056] hover:text-[#3B1620]'
-                  }`}
+                    }`}
                 >
                   Upcoming
                 </button>
                 <button
                   type="button"
                   onClick={() => setFilter('shared')}
-                  className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-                    filter === 'shared'
+                  className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${filter === 'shared'
                       ? 'bg-[#FFFDF9] text-[#781B32] font-semibold shadow-xs'
                       : 'text-[#6E5056] hover:text-[#3B1620]'
-                  }`}
+                    }`}
                 >
                   Shared with Me
                 </button>
@@ -226,8 +223,8 @@ export function CoupleDashboard({
               const stats = isGuest ? null : weddingStorage.getWeddingStats(wedding.id);
               const guestRsvpCount = isGuest
                 ? weddingStorage
-                    .getRSVPs(wedding.id)
-                    .filter(r => r.status === 'attending').length
+                  .getRSVPs(wedding.id)
+                  .filter(r => r.status === 'attending').length
                 : 0;
 
               return (
@@ -255,8 +252,8 @@ export function CoupleDashboard({
                           {isGuest
                             ? 'Guest Pass'
                             : wedding.status === 'planning'
-                            ? 'Planning Active'
-                            : wedding.status}
+                              ? 'Planning Active'
+                              : wedding.status}
                         </span>
                       </div>
 
