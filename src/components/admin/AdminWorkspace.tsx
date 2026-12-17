@@ -248,15 +248,18 @@ export function AdminWorkspace({
                     key={item.id}
                     type="button"
                     onClick={() => handleTabClick(item.id)}
-                    className={`w-full px-3 py-2.5 rounded-xl text-xs font-medium flex items-center gap-3 transition-colors text-left ${
+                    className={`nav-glow w-full px-3 py-2.5 rounded-xl text-xs font-medium flex items-center gap-3 transition-colors text-left ${
                       isActive
-                        ? 'bg-[#781B32] text-[#FFFDF9] shadow-xs'
+                        ? 'is-active bg-[#781B32] text-[#FFFDF9] shadow-xs'
                         : 'text-[#6E5056] hover:text-[#3B1620] hover:bg-[#FDF0EB]'
                     }`}
                   >
-                    <Icon
-                      className={`w-4 h-4 ${isActive ? 'text-[#F5C542]' : 'text-[#6E5056]'}`}
-                    />
+                    <span className="nav-icon relative w-6 h-6 flex items-center justify-center shrink-0">
+                      <span className="nav-spark absolute inset-0" aria-hidden="true" />
+                      <Icon
+                        className={`relative w-4 h-4 ${isActive ? 'text-[#F5C542]' : 'text-[#6E5056]'}`}
+                      />
+                    </span>
                     <span>{item.label}</span>
                   </button>
                 );
