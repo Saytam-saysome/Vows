@@ -33,7 +33,7 @@ function ReviewCard({ r }: { r: (typeof REVIEWS)[number] }) {
 
 export function ReviewsMarquee() {
   return (
-    <section className="py-16 md:py-20 bg-[#FDF0EB] border-y border-[#ECD8C4] overflow-hidden">
+    <section id="reviews" className="scroll-mt-16 py-16 md:py-20 bg-[#FDF0EB] border-y border-[#ECD8C4] overflow-hidden">
       <Reveal className="text-center max-w-2xl mx-auto px-6 mb-10 space-y-2">
         <span className="font-label tracking-[0.2em] text-[#C62828] text-xs font-semibold uppercase block">
           Loved by Couples &amp; Guests

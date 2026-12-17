@@ -57,7 +57,7 @@ export function LandingPage({
   return (
     <div className="bg-[#FFF5E6] text-[#2D1A1E] font-sans selection:bg-[#C62828]/15 selection:text-[#3B1620]">
       {/* Ceremonies Showcase Strip */}
-      <section className="py-14 max-w-7xl mx-auto px-6">
+      <section id="ceremonies" className="scroll-mt-16 py-14 max-w-7xl mx-auto px-6">
         <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
           <div className="space-y-2 max-w-2xl">
             <span className="font-label tracking-[0.2em] text-[#C62828] text-xs font-semibold uppercase block">
@@ -104,7 +104,7 @@ export function LandingPage({
       </div>
 
       {/* 4 Core Features Section */}
-      <section id="features" className="py-16 md:py-20 max-w-7xl mx-auto px-6">
+      <section id="features" className="scroll-mt-16 py-16 md:py-20 max-w-7xl mx-auto px-6">
         <Reveal className="max-w-2xl mb-12 space-y-3">
           <span className="font-label tracking-[0.2em] text-[#C62828] text-xs font-semibold uppercase block">
             How VOWS Works
