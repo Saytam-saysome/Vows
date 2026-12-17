@@ -126,7 +126,7 @@ export function GuestPortal({
   return (
     <div className="min-h-screen text-[#2D1A1E] font-sans pb-16">
       {/* Top Bar */}
-      <div className="bg-[#FFFDF9] border-b border-[#ECD8C4] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="bg-[#FFFDF9]/75 backdrop-blur-md backdrop-saturate-150 border-b border-[#C99A45]/30 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-label tracking-[0.2em] text-[#C62828] font-semibold uppercase text-[11px]">
             VOWS Guest Dashboard

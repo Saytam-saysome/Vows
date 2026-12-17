@@ -132,7 +132,7 @@ export function AdminWorkspace({
   return (
     <div className="min-h-screen flex flex-col font-sans text-[#2D1A1E]">
       {/* Top Header */}
-      <header className="sticky top-0 z-30 bg-[#FFFDF9] border-b border-[#ECD8C4] px-6 py-3.5 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-30 bg-[#FFFDF9]/75 backdrop-blur-md backdrop-saturate-150 border-b border-[#C99A45]/30 px-6 py-3.5 flex items-center justify-between gap-4">
         {/* Left: Mobile menu toggle + Wedding selector */}
         <div className="flex items-center gap-3">
           <button
@@ -224,7 +224,7 @@ export function AdminWorkspace({
       <div className="flex-1 flex max-w-7xl w-full mx-auto">
         {/* Left Sidebar (Desktop) */}
         <aside
-          className={`fixed md:sticky top-[61px] inset-y-0 left-0 z-20 w-64 bg-[#FFFDF9] border-r border-[#ECD8C4] p-5 flex flex-col justify-between transition-transform duration-200 md:translate-x-0 ${
+          className={`fixed md:sticky top-[61px] inset-y-0 left-0 z-20 w-64 bg-[#FFFDF9]/95 md:bg-[#FFFDF9]/70 backdrop-blur-md backdrop-saturate-150 border-r border-[#C99A45]/30 p-5 flex flex-col justify-between transition-transform duration-200 md:translate-x-0 ${
             isMobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full md:shadow-none'
           }`}
           style={{ height: 'calc(100vh - 61px)' }}
