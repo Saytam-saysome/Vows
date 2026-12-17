@@ -200,10 +200,14 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
               />
               <div className="absolute inset-0 flex items-end justify-between p-5">
                 <div>
-                  <p className="text-[11px] uppercase tracking-[0.18em] text-[#F5C542] font-semibold">
+                  <p className="font-serif text-4xl sm:text-5xl tracking-[0.28em] text-[#FFFDF9] font-semibold leading-none [text-shadow:0_2px_18px_rgba(59,22,32,0.7)]">
+                    VOWS
+                  </p>
+                  <div className="mt-2 h-px w-16 bg-gradient-to-r from-[#F5C542] to-transparent" />
+                  <p className="mt-2 text-[10px] uppercase tracking-[0.18em] text-[#F5C542] font-semibold">
                     Udaipur · Jaipur · Heritage Celebrations
                   </p>
-                  <p className="font-serif text-lg text-[#FFFDF9]">
+                  <p className="font-serif text-sm sm:text-base text-[#FFFDF9]/95">
                     Crafted for Multi-Day Hindu Wedding Hospitality
                   </p>
                 </div>
