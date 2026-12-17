@@ -230,14 +230,14 @@ export function CoupleDashboard({
               return (
                 <div
                   key={wedding.id}
-                  className="bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] overflow-hidden shadow-xs hover:shadow-md hover:border-[#C99A45] transition-all flex flex-col group"
+                  className="pop-card bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] overflow-hidden shadow-xs flex flex-col group"
                 >
                   <div className="relative aspect-[16/10] overflow-hidden bg-[#781B32]">
                     <img
                       src={wedding.coverImage}
                       alt={wedding.title}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      className="w-full h-full object-cover"
                     />
                     <JharokhaArchOverlay
                       className="absolute inset-x-0 top-0 w-full h-14 opacity-80"

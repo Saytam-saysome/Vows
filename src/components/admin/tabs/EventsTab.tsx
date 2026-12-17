@@ -273,7 +273,7 @@ export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
             <div
               key={evt.id}
               onClick={() => onSelectEvent(evt.id)}
-              className="bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] overflow-hidden shadow-xs hover:shadow-md hover:border-[#C99A45] transition-all cursor-pointer flex flex-col justify-between group"
+              className="pop-card bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] overflow-hidden shadow-xs cursor-pointer flex flex-col justify-between group"
             >
               {/* Cover Image & Header Badges */}
               <div className="relative aspect-[16/10] bg-[#781B32] overflow-hidden">
@@ -281,7 +281,7 @@ export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
                   src={evt.coverImage}
                   alt={evt.name}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  className="w-full h-full object-cover"
                 />
                 <JharokhaArchOverlay
                   className="absolute inset-x-0 top-0 w-full h-14 opacity-80"
