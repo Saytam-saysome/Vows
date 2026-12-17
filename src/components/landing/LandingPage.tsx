@@ -8,6 +8,9 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Wedding } from '../../types/wedding';
+import { Reveal } from '../common/Reveal';
+import { PastEventsShowcase } from './PastEventsShowcase';
+import { ReviewsMarquee } from './ReviewsMarquee';
 import { MarigoldDivider, ScallopedBorderBand, JharokhaArchOverlay } from '../common/IndianMotifs';
 
 interface LandingPageProps {
@@ -55,7 +58,7 @@ export function LandingPage({
     <div className="bg-[#FFF5E6] text-[#2D1A1E] font-sans selection:bg-[#C62828]/15 selection:text-[#3B1620]">
       {/* Ceremonies Showcase Strip */}
       <section className="py-14 max-w-7xl mx-auto px-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+        <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
           <div className="space-y-2 max-w-2xl">
             <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs font-semibold uppercase block">
               Curated Ceremony Journeys
@@ -67,19 +70,19 @@ export function LandingPage({
           <p className="text-xs sm:text-sm text-[#6E5056] max-w-sm">
             Tailor schedules, venues, maps, and headcounts across every ritual from Haldi morning to Reception night.
           </p>
-        </div>
+        </Reveal>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {CEREMONY_SHOWCASE.map(item => (
+          {CEREMONY_SHOWCASE.map((item, idx) => (
+            <Reveal key={item.name} delay={idx * 100}>
             <div
-              key={item.name}
-              className="group bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] overflow-hidden shadow-xs hover:shadow-md hover:border-[#C99A45] transition-all"
+              className="pop-card group h-full bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] overflow-hidden shadow-xs"
             >
               <div className="relative aspect-[4/3] overflow-hidden bg-[#FDF0EB]">
                 <img
                   src={item.image}
                   alt={item.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  className="w-full h-full object-cover"
                 />
                 <JharokhaArchOverlay
                   className="absolute inset-x-0 top-0 w-full h-14 opacity-85"
@@ -91,6 +94,7 @@ export function LandingPage({
                 <p className="text-xs text-[#6E5056] leading-relaxed">{item.subtitle}</p>
               </div>
             </div>
+            </Reveal>
           ))}
         </div>
       </section>
@@ -101,7 +105,7 @@ export function LandingPage({
 
       {/* 4 Core Features Section */}
       <section id="features" className="py-16 md:py-20 max-w-7xl mx-auto px-6">
-        <div className="max-w-2xl mb-12 space-y-3">
+        <Reveal className="max-w-2xl mb-12 space-y-3">
           <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs font-semibold uppercase block">
             How VOWS Works
           </span>
@@ -111,11 +115,11 @@ export function LandingPage({
           <p className="text-sm sm:text-base text-[#6E5056] leading-relaxed">
             Replace chaotic spreadsheets, fragmented WhatsApp groups, and last-minute catering guesswork with calm coordination.
           </p>
-        </div>
+        </Reveal>
 
         {/* Feature Bento Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-[#FFFDF9] p-8 rounded-2xl border border-[#ECD8C4] space-y-5 hover:border-[#C62828]/40 transition-all shadow-xs">
+          <Reveal delay={0}><div className="pop-card h-full bg-[#FFFDF9] p-8 rounded-2xl border border-[#ECD8C4] space-y-5  shadow-xs">
             <div className="w-12 h-12 rounded-xl bg-[#FDF0EB] border border-[#ECD8C4] flex items-center justify-center text-[#C62828]">
               <Calendar className="w-6 h-6" />
             </div>
@@ -130,9 +134,9 @@ export function LandingPage({
                 Configure Haldi, Mehendi, Engagement, Sangeet, Wedding Ceremony (Pheras), and Grand Reception with distinct venues, dress codes, Google Maps directions, and ritual timings.
               </p>
             </div>
-          </div>
+          </div></Reveal>
 
-          <div className="bg-[#FFFDF9] p-8 rounded-2xl border border-[#ECD8C4] space-y-5 hover:border-[#D93672]/40 transition-all shadow-xs">
+          <Reveal delay={120}><div className="pop-card h-full bg-[#FFFDF9] p-8 rounded-2xl border border-[#ECD8C4] space-y-5  shadow-xs">
             <div className="w-12 h-12 rounded-xl bg-[#FDF0EB] border border-[#ECD8C4] flex items-center justify-center text-[#D93672]">
               <Users className="w-6 h-6" />
             </div>
@@ -147,9 +151,9 @@ export function LandingPage({
                 Invite parents, siblings, and key coordinators as co-owners or administrators with clear role-based permissions so everyone collaborates seamlessly.
               </p>
             </div>
-          </div>
+          </div></Reveal>
 
-          <div className="bg-[#FFFDF9] p-8 rounded-2xl border border-[#ECD8C4] space-y-5 hover:border-[#F4A51C]/50 transition-all shadow-xs">
+          <Reveal delay={0}><div className="pop-card h-full bg-[#FFFDF9] p-8 rounded-2xl border border-[#ECD8C4] space-y-5  shadow-xs">
             <div className="w-12 h-12 rounded-xl bg-[#FFF5E6] border border-[#ECD8C4] flex items-center justify-center text-[#F4A51C]">
               <Bell className="w-6 h-6" />
             </div>
@@ -164,9 +168,9 @@ export function LandingPage({
                 Share one general invitation link on WhatsApp for effortless guest registration. Broadcast critical updates, baraat departure timings, or venue gate notices straight to guests.
               </p>
             </div>
-          </div>
+          </div></Reveal>
 
-          <div className="bg-[#FFFDF9] p-8 rounded-2xl border border-[#ECD8C4] space-y-5 hover:border-[#477A50]/50 transition-all shadow-xs">
+          <Reveal delay={120}><div className="pop-card h-full bg-[#FFFDF9] p-8 rounded-2xl border border-[#ECD8C4] space-y-5  shadow-xs">
             <div className="w-12 h-12 rounded-xl bg-[#477A50]/10 border border-[#477A50]/25 flex items-center justify-center text-[#477A50]">
               <UtensilsCrossed className="w-6 h-6" />
             </div>
@@ -181,7 +185,7 @@ export function LandingPage({
                 Collect exact attendance per function. Track individual attendee names, Pure Vegetarian vs Non-Veg preferences, and Jain or allergy notes so caterers serve with zero wastage.
               </p>
             </div>
-          </div>
+          </div></Reveal>
         </div>
       </section>
 
@@ -189,7 +193,7 @@ export function LandingPage({
       <ScallopedBorderBand />
       <section className="py-16 md:py-20 bg-[#FDF0EB] border-b border-[#ECD8C4]">
         <div className="max-w-7xl mx-auto px-6">
-          <div className="text-center max-w-2xl mx-auto mb-10 space-y-3">
+          <Reveal className="text-center max-w-2xl mx-auto mb-10 space-y-3">
             <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs font-semibold uppercase block">
               Platform Experiences
             </span>
@@ -232,9 +236,9 @@ export function LandingPage({
                 Guest Mobile Invitation
               </button>
             </div>
-          </div>
+          </Reveal>
 
-          <div className="bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] shadow-xl overflow-hidden p-6 sm:p-8">
+          <Reveal variant="scale" className="bg-[#FFFDF9] rounded-2xl border border-[#ECD8C4] shadow-xl overflow-hidden p-6 sm:p-8">
             {activeTab === 'couple' && (
               <div className="space-y-6 animate-in fade-in duration-200">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#ECD8C4] gap-4">
@@ -379,9 +383,13 @@ export function LandingPage({
                 </div>
               </div>
             )}
-          </div>
+          </Reveal>
         </div>
       </section>
+
+      <PastEventsShowcase />
+
+      <ReviewsMarquee />
 
       {/* Final Call to Action — Rich Deep Maroon Celebration Band */}
       <section className="py-16 md:py-20 bg-[#781B32] text-[#FFFDF9]">

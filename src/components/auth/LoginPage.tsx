@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { weddingStorage } from '../../services/storage';
 import { isSupabaseConfigured, signInWithEmail, signUpWithEmail } from '../../lib/supabase';
+import { HeroBackdrop } from '../common/HeroBackdrop';
 import { FloralCornerFlourish, JharokhaArchOverlay, MarigoldDivider } from '../common/IndianMotifs';
 
 interface LoginPageProps {
@@ -167,7 +168,8 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
 
   return (
     <section className="relative overflow-hidden py-10 md:py-16 border-b border-[#ECD8C4] bg-[#FFF5E6]">
-      <div className="max-w-7xl mx-auto px-6">
+      <HeroBackdrop />
+      <div className="relative z-10 max-w-7xl mx-auto px-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left Column: Vibrant Indian Wedding Editorial Showcase */}
           <div className="lg:col-span-6 space-y-6">
@@ -210,7 +212,7 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
 
             {/* Concise 4-Highlight Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="p-3.5 bg-[#FFFDF9] rounded-xl border border-[#ECD8C4] flex items-start gap-3">
+              <div className="pop-card p-3.5 bg-[#FFFDF9] rounded-xl border border-[#ECD8C4] flex items-start gap-3">
                 <div className="w-8 h-8 rounded-lg bg-[#FDF0EB] flex items-center justify-center text-[#C62828] shrink-0">
                   <Calendar className="w-4 h-4" />
                 </div>
@@ -222,7 +224,7 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
                 </div>
               </div>
 
-              <div className="p-3.5 bg-[#FFFDF9] rounded-xl border border-[#ECD8C4] flex items-start gap-3">
+              <div className="pop-card p-3.5 bg-[#FFFDF9] rounded-xl border border-[#ECD8C4] flex items-start gap-3">
                 <div className="w-8 h-8 rounded-lg bg-[#FDF0EB] flex items-center justify-center text-[#D93672] shrink-0">
                   <Users className="w-4 h-4" />
                 </div>
@@ -234,7 +236,7 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
                 </div>
               </div>
 
-              <div className="p-3.5 bg-[#FFFDF9] rounded-xl border border-[#ECD8C4] flex items-start gap-3">
+              <div className="pop-card p-3.5 bg-[#FFFDF9] rounded-xl border border-[#ECD8C4] flex items-start gap-3">
                 <div className="w-8 h-8 rounded-lg bg-[#FFF5E6] flex items-center justify-center text-[#F4A51C] shrink-0">
                   <Link2 className="w-4 h-4" />
                 </div>
@@ -246,7 +248,7 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
                 </div>
               </div>
 
-              <div className="p-3.5 bg-[#FFFDF9] rounded-xl border border-[#ECD8C4] flex items-start gap-3">
+              <div className="pop-card p-3.5 bg-[#FFFDF9] rounded-xl border border-[#ECD8C4] flex items-start gap-3">
                 <div className="w-8 h-8 rounded-lg bg-[#477A50]/12 flex items-center justify-center text-[#477A50] shrink-0">
                   <UtensilsCrossed className="w-4 h-4" />
                 </div>
