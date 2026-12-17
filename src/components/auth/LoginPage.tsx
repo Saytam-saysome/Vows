@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { weddingStorage } from '../../services/storage';
 import { isSupabaseConfigured, signInWithEmail, signUpWithEmail } from '../../lib/supabase';
+import { WeddingMotionScene } from '../common/WeddingMotionScene';
 import { HeroBackdrop } from '../common/HeroBackdrop';
 import { FloralCornerFlourish, JharokhaArchOverlay, MarigoldDivider } from '../common/IndianMotifs';
 
@@ -187,18 +188,16 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
               </p>
             </div>
 
-            {/* Framed Mandap Hero Photography with Rajasthani Arch Motif */}
-            <div className="relative rounded-2xl overflow-hidden border border-[#C99A45]/45 shadow-md bg-[#781B32] aspect-[16/9]">
-              <img
-                src="/src/assets/images/indian_mandap_hero_1796476584319.jpg"
-                alt="Traditional Indian Hindu wedding mandap decorated with fresh marigold and rose garlands"
-                className="w-full h-full object-cover"
-              />
+            {/* Atmospheric looping wedding scene (drift, sheer drapes, bokeh, petals) */}
+            <WeddingMotionScene
+              src="/src/assets/images/indian_mandap_hero_1796476584319.jpg"
+              alt="Traditional Indian Hindu wedding mandap decorated with fresh marigold and rose garlands"
+            >
               <JharokhaArchOverlay
                 className="absolute inset-x-0 top-0 w-full h-24 opacity-90"
                 strokeColor="#F5C542"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#3B1620]/85 via-[#3B1620]/20 to-transparent flex items-end justify-between p-5">
+              <div className="absolute inset-0 flex items-end justify-between p-5">
                 <div>
                   <p className="text-[11px] uppercase tracking-[0.18em] text-[#F5C542] font-semibold">
                     Udaipur · Jaipur · Heritage Celebrations
@@ -208,7 +207,7 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
                   </p>
                 </div>
               </div>
-            </div>
+            </WeddingMotionScene>
 
             {/* Concise 4-Highlight Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

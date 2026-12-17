@@ -170,3 +170,37 @@
   .mandala-spin, .mandala-spin-rev, .petal-float, .hero-shimmer, .marquee-track { animation: none !important; }
   .marquee { overflow-x: auto; }
 }
+
+/* Wedding motion scene (welcome hero) */
+.scene-drift { animation: scene-drift 36s ease-in-out infinite alternate; transform-origin: 55% 50%; will-change: transform; }
+@keyframes scene-drift {
+  from { transform: scale(1.04) translate3d(0, 0, 0); }
+  to   { transform: scale(1.13) translate3d(-1.8%, -1.2%, 0); }
+}
+.scene-sway {
+  background: linear-gradient(to bottom, rgba(255,245,230,0.30), rgba(255,245,230,0.10) 60%, transparent);
+  filter: blur(6px);
+  animation: scene-sway 11s ease-in-out infinite alternate;
+}
+.scene-sway-b { animation-duration: 14s; animation-delay: -4s; }
+@keyframes scene-sway {
+  from { transform: rotate(-2.5deg) skewX(-3deg); }
+  to   { transform: rotate(2.5deg) skewX(3deg); }
+}
+.scene-bokeh { opacity: 0.2; filter: blur(2px); animation: scene-twinkle 8s ease-in-out infinite; }
+@keyframes scene-twinkle {
+  0%, 100% { opacity: 0.12; transform: scale(0.9); }
+  50%      { opacity: 0.6;  transform: scale(1.15); }
+}
+.scene-petal { opacity: 0; animation: scene-petal linear infinite; }
+@keyframes scene-petal {
+  0%   { transform: translate3d(0, 0, 0) rotate(0); opacity: 0; }
+  8%   { opacity: 0.7; }
+  50%  { transform: translate3d(28px, 130px, 0) rotate(180deg); }
+  92%  { opacity: 0.6; }
+  100% { transform: translate3d(-10px, 290px, 0) rotate(360deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-drift { animation: none !important; transform: none; }
+  .scene-motion { display: none; }
+}
