@@ -168,7 +168,7 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
   };
 
   return (
-    <section className="relative overflow-hidden py-8 md:py-12 border-b border-[#ECD8C4] bg-[#FFF5E6]">
+    <section className="relative overflow-clip py-8 md:py-12 border-b border-[#ECD8C4] bg-[#FFF5E6]">
       <HeroBackdrop />
       <div className="relative z-10 max-w-7xl mx-auto px-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
@@ -276,7 +276,7 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
           </div>
 
           {/* Right Column: Email/Password Login & Registration Card */}
-          <div className="lg:col-span-6">
+          <div className="lg:col-span-6 lg:sticky lg:top-24 lg:mt-14">
             <div className="relative bg-[#FFFDF9] border border-[#ECD8C4] rounded-2xl shadow-xl overflow-hidden max-w-lg mx-auto">
               <FloralCornerFlourish position="top-right" className="absolute top-2 right-2 opacity-75" />
 
