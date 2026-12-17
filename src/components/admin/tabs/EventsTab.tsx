@@ -4,7 +4,6 @@ import {
   Calendar,
   Clock,
   MapPin,
-  Trash2,
   ArrowUp,
   ArrowDown,
 } from 'lucide-react';
@@ -33,7 +32,6 @@ export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
   const [dressCode, setDressCode] = useState('');
   const [mapUrl, setMapUrl] = useState('');
 
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -67,17 +65,6 @@ export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
       setActionError(err?.message || 'Failed to create celebration function.');
     } finally {
       setIsSubmitting(false);
-    }
-  };
-
-  const handleConfirmDeleteEvent = async (e: React.MouseEvent, eventId: string) => {
-    e.stopPropagation();
-    setActionError(null);
-    try {
-      await weddingStorage.deleteEvent(eventId);
-      setConfirmDeleteId(null);
-    } catch (err: any) {
-      setActionError(err?.message || 'Failed to delete celebration function.');
     }
   };
 
@@ -267,7 +254,6 @@ export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {events.map((evt, idx) => {
           const breakdown = stats.eventBreakdowns.find(b => b.event.id === evt.id);
-          const isConfirmingDelete = confirmDeleteId === evt.id;
 
           return (
             <div
@@ -363,44 +349,9 @@ export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
                     </button>
                   </div>
 
-                  {isConfirmingDelete ? (
-                    <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        onClick={e => handleConfirmDeleteEvent(e, evt.id)}
-                        className="px-2 py-0.5 bg-[#C62828] text-[#FFFDF9] rounded text-[11px] font-medium"
-                      >
-                        Delete
-                      </button>
-                      <button
-                        type="button"
-                        onClick={e => {
-                          e.stopPropagation();
-                          setConfirmDeleteId(null);
-                        }}
-                        className="px-2 py-0.5 border border-[#ECD8C4] rounded text-[11px]"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-[#C62828] font-semibold group-hover:underline">
-                        Open Sections &rarr;
-                      </span>
-                      <button
-                        type="button"
-                        onClick={e => {
-                          e.stopPropagation();
-                          setConfirmDeleteId(evt.id);
-                        }}
-                        className="p-1 text-[#6E5056] hover:text-[#C62828] transition-colors"
-                        title="Delete function"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
+                  <span className="text-xs text-[#C62828] font-semibold group-hover:underline">
+                    Open Sections &rarr;
+                  </span>
                 </div>
               </div>
             </div>
