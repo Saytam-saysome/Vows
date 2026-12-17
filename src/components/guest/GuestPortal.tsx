@@ -124,7 +124,7 @@ export function GuestPortal({
   const getEventSections = (evtId: string) => weddingStorage.getSections(evtId);
 
   return (
-    <div className="min-h-screen bg-[#FFF5E6] text-[#2D1A1E] font-sans pb-16">
+    <div className="min-h-screen text-[#2D1A1E] font-sans pb-16">
       {/* Top Bar */}
       <div className="bg-[#FFFDF9] border-b border-[#ECD8C4] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-2">

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { weddingStorage } from './services/storage';
 import { UserProfile, UserRole } from './types/wedding';
 
+import { AmbientBackground } from './components/common/AmbientBackground';
 import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
 import { AuthModal } from './components/auth/AuthModal';
@@ -169,7 +170,8 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FFF5E6] text-[#2D1A1E] flex flex-col font-sans selection:bg-[#C62828]/15 selection:text-[#3B1620]">
+    <div className="relative isolate min-h-screen bg-[#FFF5E6] text-[#2D1A1E] flex flex-col font-sans selection:bg-[#C62828]/15 selection:text-[#3B1620]">
+      {currentView !== 'entry' && <AmbientBackground />}
       {/* Header for Entry / Landing */}
       {currentView === 'entry' && (
         <Header

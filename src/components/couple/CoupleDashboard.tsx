@@ -64,7 +64,7 @@ export function CoupleDashboard({
   });
 
   return (
-    <div className="min-h-screen bg-[#FFF5E6] text-[#2D1A1E] font-sans">
+    <div className="min-h-screen text-[#2D1A1E] font-sans">
       {/* Dashboard Header */}
       <section className="bg-[#FFFDF9] border-b border-[#ECD8C4] py-8">
         <div className="max-w-7xl mx-auto px-6">

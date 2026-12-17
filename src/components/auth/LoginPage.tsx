@@ -188,7 +188,7 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
               </p>
             </div>
 
-            {/* Atmospheric looping wedding scene (drift, sheer drapes, bokeh, petals) */}
+            {/* Atmospheric looping wedding scene (drift, light sweep, bokeh, petals) */}
             <div className="fade-in-up [animation-delay:550ms]">
             <WeddingMotionScene
               src="/src/assets/images/indian_mandap_hero_1796476584319.jpg"

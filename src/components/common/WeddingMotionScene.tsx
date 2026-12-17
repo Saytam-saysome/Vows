@@ -31,8 +31,7 @@ const LIGHTS = Array.from({ length: 16 }, (_, i) => {
 
 /**
  * Slow, looping atmospheric wedding scene built from the still photo:
- * gentle camera drift (alternates, so it loops seamlessly), softly swaying
- * sheer drapes, twinkling fairy-light bokeh and a few drifting petals.
+ * gentle camera drift (alternates, so it loops seamlessly), twinkling fairy-light bokeh and a few drifting petals.
  * Pure CSS: no video download. With prefers-reduced-motion everything stops
  * and only the matching still frame remains. Children render above the
  * readability gradient (captions etc).
@@ -53,9 +52,6 @@ export function WeddingMotionScene({
       <div className="scene-motion absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
         {/* Slow golden light sweep */}
         <div className="scene-sweep absolute inset-y-0 -left-1/2 w-1/2" />
-        {/* Sheer drapes */}
-        <div className="scene-sway absolute -top-4 left-[-2%] w-[26%] h-[85%] origin-top" />
-        <div className="scene-sway scene-sway-b absolute -top-4 right-[-2%] w-[26%] h-[85%] origin-top" />
         {/* Fairy-light bokeh */}
         {BOKEH.map((b, i) => (
           <span

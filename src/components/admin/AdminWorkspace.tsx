@@ -130,7 +130,7 @@ export function AdminWorkspace({
   };
 
   return (
-    <div className="min-h-screen bg-[#FFF5E6] flex flex-col font-sans text-[#2D1A1E]">
+    <div className="min-h-screen flex flex-col font-sans text-[#2D1A1E]">
       {/* Top Header */}
       <header className="sticky top-0 z-30 bg-[#FFFDF9] border-b border-[#ECD8C4] px-6 py-3.5 flex items-center justify-between gap-4">
         {/* Left: Mobile menu toggle + Wedding selector */}

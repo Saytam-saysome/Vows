@@ -177,17 +177,6 @@
   from { transform: scale(1.05) translate3d(1.5%, 0.5%, 0); }
   to   { transform: scale(1.16) translate3d(-2.5%, -1.8%, 0); }
 }
-.scene-sway {
-  background: linear-gradient(to bottom, rgba(255,248,235,0.62), rgba(255,240,215,0.28) 55%, transparent);
-  box-shadow: inset -10px 0 22px rgba(255,255,255,0.25);
-  filter: blur(3px);
-  animation: scene-sway 8s ease-in-out infinite alternate;
-}
-.scene-sway-b { animation-duration: 10s; animation-delay: -3s; box-shadow: inset 10px 0 22px rgba(255,255,255,0.25); }
-@keyframes scene-sway {
-  from { transform: rotate(-4deg) skewX(-6deg) scaleY(1); }
-  to   { transform: rotate(4deg) skewX(6deg) scaleY(1.04); }
-}
 .scene-sweep {
   background: linear-gradient(100deg, transparent 0%, rgba(255,222,140,0.0) 20%, rgba(255,222,140,0.32) 50%, rgba(255,222,140,0.0) 80%, transparent 100%);
   animation: scene-sweep 14s ease-in-out infinite;
@@ -262,3 +251,24 @@
 .btn-glow svg.lucide-arrow-right { transition: transform 0.25s ease; }
 .btn-glow:hover svg.lucide-arrow-right { transform: translateX(4px); }
 @media (prefers-reduced-motion: reduce) { .btn-glow:hover { transform: none; } }
+
+/* Ambient animated gradient for signed-in views */
+.ambient-bg {
+  background: linear-gradient(120deg, #FFF5E6, #FDEBD0 30%, #FBE3E4 55%, #FFF1D6 80%, #FFF5E6);
+  background-size: 300% 300%;
+  animation: ambient-shift 24s ease-in-out infinite;
+}
+@keyframes ambient-shift {
+  0%, 100% { background-position: 0% 50%; }
+  50%      { background-position: 100% 50%; }
+}
+.ambient-blob { position: absolute; border-radius: 9999px; filter: blur(70px); opacity: 0.5; }
+.ambient-blob-a { width: 480px; height: 480px; top: -120px; left: 10%; background: rgba(245,197,66,0.55); animation: ambient-drift-a 26s ease-in-out infinite alternate; }
+.ambient-blob-b { width: 420px; height: 420px; bottom: -120px; right: 5%; background: rgba(217,54,114,0.22); animation: ambient-drift-b 30s ease-in-out infinite alternate; }
+.ambient-blob-c { width: 360px; height: 360px; top: 40%; left: 55%; background: rgba(244,165,28,0.35); animation: ambient-drift-c 34s ease-in-out infinite alternate; }
+@keyframes ambient-drift-a { to { transform: translate(220px, 160px) scale(1.2); } }
+@keyframes ambient-drift-b { to { transform: translate(-260px, -120px) scale(1.15); } }
+@keyframes ambient-drift-c { to { transform: translate(-200px, 140px) scale(0.9); } }
+@media (prefers-reduced-motion: reduce) {
+  .ambient-bg, .ambient-blob { animation: none !important; }
+}
