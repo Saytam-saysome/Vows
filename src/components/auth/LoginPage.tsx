@@ -168,20 +168,18 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
   };
 
   return (
-    <section className="relative overflow-hidden py-14 md:py-24 border-b border-[#ECD8C4] bg-[#FFF5E6]">
+    <section className="relative overflow-hidden py-8 md:py-12 border-b border-[#ECD8C4] bg-[#FFF5E6]">
       <HeroBackdrop />
       <div className="relative z-10 max-w-7xl mx-auto px-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-20 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
           {/* Left Column: Vibrant Indian Wedding Editorial Showcase */}
-          <div className="lg:col-span-6 space-y-8">
+          <div className="lg:col-span-6 space-y-6">
             <div className="space-y-4">
               <span className="fade-in-up font-label tracking-[0.2em] text-[#C62828] text-xs font-semibold uppercase block">
                 Shubh Vivah · Modern Indian Wedding Suite
               </span>
-              <h1 className="fade-in-up [animation-delay:150ms] font-serif text-4xl sm:text-5xl lg:text-6xl text-[#3B1620] leading-[1.08] font-normal tracking-[0.005em]">
-                Every Ritual. <br />
-                Every Celebration. <br />
-                <span className="italic text-[#C62828] gold-flourish">Joyfully Orchestrated.</span>
+              <h1 className="fade-in-up [animation-delay:150ms] font-serif text-6xl sm:text-7xl lg:text-8xl text-[#781B32] leading-none font-semibold tracking-[0.22em]">
+                <span className="gold-flourish">VOWS</span>
               </h1>
               <p className="fade-in-up [animation-delay:350ms] text-sm sm:text-base text-[#6E5056] leading-relaxed max-w-xl">
                 VOWS unites brides, grooms, and extended families in one refined workspace to curate Haldi, Mehendi, Sangeet, and Pheras, share WhatsApp guest links, and track real-time headcounts and catering preferences without food wastage.
@@ -200,11 +198,7 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
               />
               <div className="absolute inset-0 flex items-end justify-between p-5">
                 <div>
-                  <p className="font-serif text-4xl sm:text-5xl tracking-[0.28em] text-[#FFFDF9] font-semibold leading-none [text-shadow:0_2px_18px_rgba(59,22,32,0.7)]">
-                    VOWS
-                  </p>
-                  <div className="mt-2 h-px w-16 bg-gradient-to-r from-[#F5C542] to-transparent" />
-                  <p className="mt-2 text-[10px] uppercase tracking-[0.18em] text-[#F5C542] font-semibold">
+                  <p className="text-[10px] uppercase tracking-[0.18em] text-[#F5C542] font-semibold">
                     Udaipur · Jaipur · Heritage Celebrations
                   </p>
                   <p className="font-serif text-sm sm:text-base text-[#FFFDF9]/95">

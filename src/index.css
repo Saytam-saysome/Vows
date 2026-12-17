@@ -137,7 +137,7 @@
   from { background-position: 0% 0; }
   to { background-position: 100% 0; }
 }
-.mandala-spin { animation: mandala-spin 90s linear infinite; transform-origin: center; }
+.mandala-spin { animation: mandala-spin 90s linear infinite; transform-origin: 0 0; transform-box: view-box; }
 .mandala-spin-rev { animation: mandala-spin 120s linear infinite reverse; transform-origin: center; }
 @keyframes mandala-spin { to { transform: rotate(360deg); } }
 .petal-float { animation: petal-float 14s ease-in-out infinite; }

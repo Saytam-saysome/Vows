@@ -11,17 +11,6 @@ const BOKEH = [
   { l: '94%', t: '70%', s: 34, d: '6s', c: '#FFE3A8' },
 ];
 
-const PETALS = [
-  { l: '8%', s: 13, d: '0s', dur: '15s', c: '#F4A51C' },
-  { l: '20%', s: 11, d: '5s', dur: '18s', c: '#D93672' },
-  { l: '33%', s: 14, d: '9s', dur: '16s', c: '#F5C542' },
-  { l: '47%', s: 12, d: '2s', dur: '19s', c: '#C62828' },
-  { l: '60%', s: 13, d: '7s', dur: '17s', c: '#F4A51C' },
-  { l: '72%', s: 11, d: '11s', dur: '20s', c: '#D93672' },
-  { l: '84%', s: 14, d: '3.5s', dur: '16s', c: '#F5C542' },
-  { l: '93%', s: 12, d: '13s', dur: '18s', c: '#F4A51C' },
-];
-
 // Fairy-light string along a sagging arc across the top of the frame
 const LIGHTS = Array.from({ length: 16 }, (_, i) => {
   const x = (i / 15) * 100;
@@ -31,7 +20,7 @@ const LIGHTS = Array.from({ length: 16 }, (_, i) => {
 
 /**
  * Slow, looping atmospheric wedding scene built from the still photo:
- * gentle camera drift (alternates, so it loops seamlessly), twinkling fairy-light bokeh and a few drifting petals.
+ * gentle camera drift (alternates, so it loops seamlessly), twinkling fairy-light bokeh.
  * Pure CSS: no video download. With prefers-reduced-motion everything stops
  * and only the matching still frame remains. Children render above the
  * readability gradient (captions etc).
@@ -73,21 +62,6 @@ export function WeddingMotionScene({
             key={i}
             className="scene-light absolute rounded-full"
             style={{ left: `${l.x}%`, top: `${l.y}%`, animationDelay: l.d }}
-          />
-        ))}
-        {/* Petals */}
-        {PETALS.map((p, i) => (
-          <span
-            key={i}
-            className="scene-petal absolute block rounded-[60%_40%_60%_40%]"
-            style={{
-              left: p.l,
-              width: p.s,
-              height: p.s * 1.4,
-              background: p.c,
-              animationDelay: p.d,
-              animationDuration: p.dur,
-            }}
           />
         ))}
       </div>
