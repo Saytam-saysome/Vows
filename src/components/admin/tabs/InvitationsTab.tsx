@@ -165,7 +165,7 @@ export function InvitationsTab({ wedding }: InvitationsTabProps) {
                 type="button"
                 onClick={handleGenerateGuestLink}
                 disabled={Boolean(busyKey)}
-                className="py-2.5 px-4 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs whitespace-nowrap self-start"
+                className="py-2.5 px-4 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs whitespace-nowrap self-start"
               >
                 <Link2 className="w-4 h-4 text-[#F5C542]" />
                 <span>{busyKey === 'guest_gen' ? 'Generating...' : 'Generate Guest Link'}</span>

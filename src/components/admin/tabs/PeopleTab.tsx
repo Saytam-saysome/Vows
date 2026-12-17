@@ -252,7 +252,7 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
               <button
                 type="button"
                 onClick={onNavigateInvitations}
-                className="py-2 px-3.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs whitespace-nowrap"
+                className="py-2 px-3.5 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs whitespace-nowrap"
               >
                 <span>Share General Guest Link</span>
               </button>
@@ -264,7 +264,7 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
           <button
             type="button"
             onClick={() => setIsInvitingAdmin(true)}
-            className="py-2 px-3.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs whitespace-nowrap"
+            className="py-2 px-3.5 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5 text-[#F5C542]" />
             <span>Add Team Member</span>
@@ -377,7 +377,7 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
                   type="button"
                   onClick={handleSaveGuest}
                   disabled={isSubmitting}
-                  className="px-5 py-2 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold"
+                  className="px-5 py-2 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold"
                 >
                   {isSubmitting ? 'Saving...' : 'Update Guest'}
                 </button>
@@ -598,7 +598,7 @@ export function PeopleTab({ wedding, onNavigateInvitations }: PeopleTabProps) {
                   type="button"
                   onClick={handleInviteAdmin}
                   disabled={isSubmitting}
-                  className="px-5 py-2 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold"
+                  className="px-5 py-2 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold"
                 >
                   {isSubmitting ? 'Adding...' : 'Add Administrator'}
                 </button>

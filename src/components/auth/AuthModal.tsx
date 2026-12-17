@@ -87,7 +87,7 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
       <div className="bg-[#FFFDF9] border border-[#ECD8C4] w-full max-w-md rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         <div className="px-6 pt-6 pb-4 border-b border-[#ECD8C4] flex items-center justify-between bg-[#FDF0EB]/60">
           <div>
-            <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs uppercase font-semibold">
+            <span className="font-label tracking-[0.2em] text-[#C62828] text-xs uppercase font-semibold">
               VOWS Authentication
             </span>
             <h3 className="font-serif text-2xl text-[#3B1620] font-medium mt-0.5">
@@ -222,7 +222,7 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 px-4 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-2 disabled:opacity-50 shadow-xs"
+            className="w-full py-2.5 px-4 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-2 disabled:opacity-50 shadow-xs"
           >
             <span>
               {loading

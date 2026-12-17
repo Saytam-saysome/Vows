@@ -76,7 +76,7 @@ export function Header({
           ) : (
             <button
               onClick={onOpenAuth}
-              className="py-2 px-5 rounded-xl bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] transition-all text-xs font-medium tracking-wide whitespace-nowrap shrink-0 shadow-xs"
+              className="py-2 px-5 rounded-xl btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] transition-all text-xs font-medium tracking-wide whitespace-nowrap shrink-0 shadow-xs"
             >
               Sign In
             </button>

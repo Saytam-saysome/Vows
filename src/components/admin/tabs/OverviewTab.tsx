@@ -40,7 +40,7 @@ export function OverviewTab({ wedding, onNavigateTab, onSelectEvent }: OverviewT
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2 max-w-xl">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-serif tracking-[0.18em] text-[#F5C542] text-xs uppercase font-semibold">
+              <span className="font-label tracking-[0.2em] text-[#F5C542] text-xs uppercase font-semibold">
                 Wedding Workspace
               </span>
               <span className="text-[#FFF5E6]/45">·</span>

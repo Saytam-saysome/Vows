@@ -172,35 +172,93 @@
 }
 
 /* Wedding motion scene (welcome hero) */
-.scene-drift { animation: scene-drift 36s ease-in-out infinite alternate; transform-origin: 55% 50%; will-change: transform; }
+.scene-drift { animation: scene-drift 28s ease-in-out infinite alternate; transform-origin: 55% 50%; will-change: transform; }
 @keyframes scene-drift {
-  from { transform: scale(1.04) translate3d(0, 0, 0); }
-  to   { transform: scale(1.13) translate3d(-1.8%, -1.2%, 0); }
+  from { transform: scale(1.05) translate3d(1.5%, 0.5%, 0); }
+  to   { transform: scale(1.16) translate3d(-2.5%, -1.8%, 0); }
 }
 .scene-sway {
-  background: linear-gradient(to bottom, rgba(255,245,230,0.30), rgba(255,245,230,0.10) 60%, transparent);
-  filter: blur(6px);
-  animation: scene-sway 11s ease-in-out infinite alternate;
+  background: linear-gradient(to bottom, rgba(255,248,235,0.62), rgba(255,240,215,0.28) 55%, transparent);
+  box-shadow: inset -10px 0 22px rgba(255,255,255,0.25);
+  filter: blur(3px);
+  animation: scene-sway 8s ease-in-out infinite alternate;
 }
-.scene-sway-b { animation-duration: 14s; animation-delay: -4s; }
+.scene-sway-b { animation-duration: 10s; animation-delay: -3s; box-shadow: inset 10px 0 22px rgba(255,255,255,0.25); }
 @keyframes scene-sway {
-  from { transform: rotate(-2.5deg) skewX(-3deg); }
-  to   { transform: rotate(2.5deg) skewX(3deg); }
+  from { transform: rotate(-4deg) skewX(-6deg) scaleY(1); }
+  to   { transform: rotate(4deg) skewX(6deg) scaleY(1.04); }
 }
-.scene-bokeh { opacity: 0.2; filter: blur(2px); animation: scene-twinkle 8s ease-in-out infinite; }
+.scene-sweep {
+  background: linear-gradient(100deg, transparent 0%, rgba(255,222,140,0.0) 20%, rgba(255,222,140,0.32) 50%, rgba(255,222,140,0.0) 80%, transparent 100%);
+  animation: scene-sweep 14s ease-in-out infinite;
+  mix-blend-mode: screen;
+}
+@keyframes scene-sweep {
+  0%   { transform: translateX(0); opacity: 0; }
+  15%  { opacity: 1; }
+  85%  { opacity: 1; }
+  100% { transform: translateX(300%); opacity: 0; }
+}
+.scene-bokeh { opacity: 0.3; filter: blur(1.5px); mix-blend-mode: screen; animation: scene-twinkle 6s ease-in-out infinite, scene-float 12s ease-in-out infinite alternate; }
 @keyframes scene-twinkle {
-  0%, 100% { opacity: 0.12; transform: scale(0.9); }
-  50%      { opacity: 0.6;  transform: scale(1.15); }
+  0%, 100% { opacity: 0.18; }
+  50%      { opacity: 0.85; }
 }
-.scene-petal { opacity: 0; animation: scene-petal linear infinite; }
+@keyframes scene-float {
+  from { transform: translate3d(0, 0, 0) scale(0.9); }
+  to   { transform: translate3d(10px, -18px, 0) scale(1.2); }
+}
+.scene-light {
+  width: 5px; height: 5px; background: #FFE9B0;
+  box-shadow: 0 0 8px 3px rgba(255,214,120,0.85);
+  animation: scene-glint 3.2s ease-in-out infinite;
+}
+@keyframes scene-glint {
+  0%, 100% { opacity: 0.35; transform: scale(0.8); }
+  50%      { opacity: 1; transform: scale(1.3); }
+}
+.scene-petal { top: -8%; opacity: 0; animation: scene-petal linear infinite; }
 @keyframes scene-petal {
-  0%   { transform: translate3d(0, 0, 0) rotate(0); opacity: 0; }
-  8%   { opacity: 0.7; }
-  50%  { transform: translate3d(28px, 130px, 0) rotate(180deg); }
-  92%  { opacity: 0.6; }
-  100% { transform: translate3d(-10px, 290px, 0) rotate(360deg); opacity: 0; }
+  0%   { top: -8%;  transform: translateX(0) rotate(0deg); opacity: 0; }
+  8%   { opacity: 0.9; }
+  30%  { transform: translateX(26px) rotate(120deg); }
+  60%  { transform: translateX(-20px) rotate(250deg); }
+  92%  { opacity: 0.8; }
+  100% { top: 108%; transform: translateX(30px) rotate(380deg); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .scene-drift { animation: none !important; transform: none; }
   .scene-motion { display: none; }
 }
+
+/* Staggered hero text fade-in */
+.fade-in-up { opacity: 0; animation: fade-in-up 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fade-in-up { opacity: 1; animation: none; }
+}
+
+/* Secondary light serif for small uppercase labels */
+.font-label { font-family: 'Cormorant Garamond', 'Playfair Display', Georgia, serif; font-size: 0.95em; }
+
+/* Gold underline flourish for hero accent text */
+.gold-flourish {
+  background: linear-gradient(90deg, transparent, #C99A45 20%, #F5C542 50%, #C99A45 80%, transparent) no-repeat 0 100% / 100% 2px;
+  padding-bottom: 6px;
+}
+
+/* Richer primary buttons */
+.btn-glow {
+  box-shadow: 0 0 0 1px rgba(201, 154, 69, 0.55), 0 2px 6px rgba(120, 27, 50, 0.18);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+}
+.btn-glow:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 1px #F5C542, 0 8px 22px -6px rgba(244, 165, 28, 0.55);
+}
+.btn-glow svg.lucide-arrow-right { transition: transform 0.25s ease; }
+.btn-glow:hover svg.lucide-arrow-right { transform: translateX(4px); }
+@media (prefers-reduced-motion: reduce) { .btn-glow:hover { transform: none; } }

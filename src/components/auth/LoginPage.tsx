@@ -168,27 +168,28 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
   };
 
   return (
-    <section className="relative overflow-hidden py-10 md:py-16 border-b border-[#ECD8C4] bg-[#FFF5E6]">
+    <section className="relative overflow-hidden py-14 md:py-24 border-b border-[#ECD8C4] bg-[#FFF5E6]">
       <HeroBackdrop />
       <div className="relative z-10 max-w-7xl mx-auto px-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-20 items-center">
           {/* Left Column: Vibrant Indian Wedding Editorial Showcase */}
-          <div className="lg:col-span-6 space-y-6">
-            <div className="space-y-3">
-              <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs font-semibold uppercase block">
+          <div className="lg:col-span-6 space-y-8">
+            <div className="space-y-4">
+              <span className="fade-in-up font-label tracking-[0.2em] text-[#C62828] text-xs font-semibold uppercase block">
                 Shubh Vivah · Modern Indian Wedding Suite
               </span>
-              <h1 className="font-serif text-4xl sm:text-5xl text-[#3B1620] leading-[1.1] font-medium tracking-tight">
+              <h1 className="fade-in-up [animation-delay:150ms] font-serif text-4xl sm:text-5xl lg:text-6xl text-[#3B1620] leading-[1.08] font-normal tracking-[0.005em]">
                 Every Ritual. <br />
                 Every Celebration. <br />
-                <span className="italic text-[#C62828]">Joyfully Orchestrated.</span>
+                <span className="italic text-[#C62828] gold-flourish">Joyfully Orchestrated.</span>
               </h1>
-              <p className="text-sm sm:text-base text-[#6E5056] leading-relaxed max-w-xl">
+              <p className="fade-in-up [animation-delay:350ms] text-sm sm:text-base text-[#6E5056] leading-relaxed max-w-xl">
                 VOWS unites brides, grooms, and extended families in one refined workspace to curate Haldi, Mehendi, Sangeet, and Pheras, share WhatsApp guest links, and track real-time headcounts and catering preferences without food wastage.
               </p>
             </div>
 
             {/* Atmospheric looping wedding scene (drift, sheer drapes, bokeh, petals) */}
+            <div className="fade-in-up [animation-delay:550ms]">
             <WeddingMotionScene
               src="/src/assets/images/indian_mandap_hero_1796476584319.jpg"
               alt="Traditional Indian Hindu wedding mandap decorated with fresh marigold and rose garlands"
@@ -208,6 +209,7 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
                 </div>
               </div>
             </WeddingMotionScene>
+            </div>
 
             {/* Concise 4-Highlight Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -283,7 +285,7 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
               {/* Card Header & Mode Tabs */}
               <div className="px-6 pt-6 pb-4 border-b border-[#ECD8C4] bg-[#FDF0EB]/70">
                 <div className="mb-4 pr-8">
-                  <span className="font-serif tracking-[0.18em] text-[#C62828] text-[11px] uppercase font-semibold">
+                  <span className="font-label tracking-[0.2em] text-[#C62828] text-[11px] uppercase font-semibold">
                     Sign In or Register
                   </span>
                   <h2 className="font-serif text-2xl text-[#3B1620] font-medium mt-0.5">
@@ -484,7 +486,7 @@ export function LoginPage({ onLoginSuccess, onExploreFeatures }: LoginPageProps)
                     <button
                       type="submit"
                       disabled={loading}
-                      className="w-full py-3 px-4 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold tracking-wide transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
+                      className="w-full py-3 px-4 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold tracking-wide transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
                     >
                       <span>
                         {loading

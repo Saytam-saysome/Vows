@@ -257,7 +257,7 @@ export function InvitationLandingPage({
           <button
             type="button"
             onClick={onExit}
-            className="px-5 py-2.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors"
+            className="px-5 py-2.5 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors"
           >
             Return to VOWS Home
           </button>
@@ -273,7 +273,7 @@ export function InvitationLandingPage({
       <div className="max-w-xl mx-auto space-y-6">
         {/* Top Bar */}
         <div className="flex items-center justify-between text-xs px-1">
-          <span className="font-serif tracking-[0.18em] text-[#C62828] font-semibold uppercase">
+          <span className="font-label tracking-[0.2em] text-[#C62828] font-semibold uppercase">
             VOWS · {inviteMode === 'admin' ? 'Team Admin Invitation' : 'Wedding Invitation'}
           </span>
           <button
@@ -330,7 +330,7 @@ export function InvitationLandingPage({
             <FloralCornerFlourish position="top-right" className="absolute top-3 right-3 opacity-70" />
 
             <div className="text-center space-y-2 pt-1">
-              <span className="font-serif tracking-[0.18em] text-[#C62828] text-[11px] uppercase font-semibold block">
+              <span className="font-label tracking-[0.2em] text-[#C62828] text-[11px] uppercase font-semibold block">
                 {wedding.title}
               </span>
               <MarigoldDivider />
@@ -406,7 +406,7 @@ export function InvitationLandingPage({
                   type="button"
                   onClick={handlePrimaryJoinClick}
                   disabled={submitting}
-                  className="w-full py-3.5 px-6 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold tracking-wide flex items-center justify-center gap-2 shadow-md transition-colors"
+                  className="w-full py-3.5 px-6 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold tracking-wide flex items-center justify-center gap-2 shadow-md transition-colors"
                 >
                   <span>
                     {submitting
@@ -474,7 +474,7 @@ export function InvitationLandingPage({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-3 px-4 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold flex items-center justify-center gap-2"
+                  className="w-full py-3 px-4 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold flex items-center justify-center gap-2"
                 >
                   <span>{submitting ? 'Joining Wedding...' : 'Save & Open Guest Dashboard'}</span>
                   <ArrowRight className="w-4 h-4 text-[#F5C542]" />
@@ -594,7 +594,7 @@ export function InvitationLandingPage({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-3 px-4 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 shadow-sm"
+                  className="w-full py-3 px-4 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 shadow-sm"
                 >
                   <span>
                     {submitting

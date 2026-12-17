@@ -178,7 +178,7 @@ export function EventDetailEditor({ eventId, onBack }: EventDetailEditorProps) {
           <button
             type="button"
             onClick={() => setIsEditingEvent(!isEditingEvent)}
-            className="px-3.5 py-1.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5"
+            className="px-3.5 py-1.5 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5"
           >
             <Edit2 className="w-3.5 h-3.5" />
             <span>{isEditingEvent ? 'Cancel Edit' : 'Edit Function'}</span>
@@ -320,7 +320,7 @@ export function EventDetailEditor({ eventId, onBack }: EventDetailEditorProps) {
               type="button"
               onClick={handleSaveEventDetails}
               disabled={isSubmitting}
-              className="px-4 py-2 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold flex items-center gap-1.5"
+              className="px-4 py-2 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold flex items-center gap-1.5"
             >
               <Check className="w-3.5 h-3.5 text-[#F5C542]" />
               <span>{isSubmitting ? 'Saving...' : 'Save Changes'}</span>
@@ -382,7 +382,7 @@ export function EventDetailEditor({ eventId, onBack }: EventDetailEditorProps) {
           <button
             type="button"
             onClick={() => setIsAddingSection(true)}
-            className="py-2 px-3.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-xs whitespace-nowrap"
+            className="py-2 px-3.5 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-xs whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5 text-[#F5C542]" />
             <span>Add Section</span>

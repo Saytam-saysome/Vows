@@ -145,7 +145,7 @@ export function GuestRSVPModal({
         {/* Header */}
         <div className="px-6 py-5 border-b border-[#ECD8C4] bg-[#FFFDF9] flex items-center justify-between">
           <div>
-            <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs uppercase font-semibold">
+            <span className="font-label tracking-[0.2em] text-[#C62828] text-xs uppercase font-semibold">
               Guest RSVP Portal
             </span>
             <h3 className="font-serif text-2xl text-[#3B1620] font-semibold mt-0.5">{event.name}</h3>
@@ -362,7 +362,7 @@ export function GuestRSVPModal({
             type="button"
             onClick={handleSubmit}
             disabled={submitting}
-            className="px-6 py-2.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+            className="px-6 py-2.5 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors shadow-sm flex items-center gap-1.5 disabled:opacity-50"
           >
             <Check className="w-3.5 h-3.5 text-[#F5C542]" />
             <span>{submitting ? 'Saving RSVP...' : 'Confirm RSVP'}</span>

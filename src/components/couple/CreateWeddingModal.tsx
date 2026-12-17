@@ -142,7 +142,7 @@ export function CreateWeddingModal({ isOpen, onClose, onCreated }: CreateWedding
         {/* Header */}
         <div className="px-6 py-5 border-b border-[#ECD8C4] flex items-center justify-between bg-[#FFFDF9]">
           <div>
-            <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs uppercase font-semibold">
+            <span className="font-label tracking-[0.2em] text-[#C62828] text-xs uppercase font-semibold">
               Create New Wedding · Step {step} of 3
             </span>
             <h3 className="font-serif text-2xl text-[#3B1620] font-medium mt-0.5">
@@ -422,7 +422,7 @@ export function CreateWeddingModal({ isOpen, onClose, onCreated }: CreateWedding
             <button
               type="button"
               onClick={handleNext}
-              className="px-5 py-2.5 rounded-xl bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
+              className="px-5 py-2.5 rounded-xl btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
             >
               <span>Continue</span>
               <ArrowRight className="w-3.5 h-3.5 text-[#F5C542]" />
@@ -432,7 +432,7 @@ export function CreateWeddingModal({ isOpen, onClose, onCreated }: CreateWedding
               type="button"
               onClick={handleCreate}
               disabled={loading}
-              className="px-6 py-2.5 rounded-xl bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-md disabled:opacity-50"
+              className="px-6 py-2.5 rounded-xl btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-md disabled:opacity-50"
             >
               <span>{loading ? 'Saving to Supabase...' : 'Launch Wedding Workspace'}</span>
               <Sparkles className="w-3.5 h-3.5 text-[#F5C542]" />

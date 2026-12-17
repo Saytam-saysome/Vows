@@ -120,7 +120,7 @@ export function AnnouncementsTab({ wedding }: AnnouncementsTabProps) {
             resetForm();
             setIsComposing(true);
           }}
-          className="py-2 px-3.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-xs self-start sm:self-auto whitespace-nowrap"
+          className="py-2 px-3.5 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-xs self-start sm:self-auto whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5 text-[#F5C542]" />
           <span>Create Announcement</span>
@@ -214,7 +214,7 @@ export function AnnouncementsTab({ wedding }: AnnouncementsTabProps) {
               type="button"
               onClick={handleSaveAnnouncement}
               disabled={isSubmitting}
-              className="px-5 py-2 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs"
+              className="px-5 py-2 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs"
             >
               {editingId ? <Check className="w-3.5 h-3.5 text-[#F5C542]" /> : <Send className="w-3.5 h-3.5 text-[#F5C542]" />}
               <span>{isSubmitting ? 'Saving...' : editingId ? 'Save Changes' : 'Publish Broadcast'}</span>
@@ -305,7 +305,7 @@ export function AnnouncementsTab({ wedding }: AnnouncementsTabProps) {
                       <button
                         type="button"
                         onClick={() => handleConfirmDelete(ann.id)}
-                        className="px-2.5 py-1 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-lg text-[11px] font-medium transition-colors"
+                        className="px-2.5 py-1 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-lg text-[11px] font-medium transition-colors"
                       >
                         Yes, Delete
                       </button>

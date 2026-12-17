@@ -60,7 +60,7 @@ export function LandingPage({
       <section className="py-14 max-w-7xl mx-auto px-6">
         <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
           <div className="space-y-2 max-w-2xl">
-            <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs font-semibold uppercase block">
+            <span className="font-label tracking-[0.2em] text-[#C62828] text-xs font-semibold uppercase block">
               Curated Ceremony Journeys
             </span>
             <h2 className="font-serif text-3xl sm:text-4xl text-[#3B1620] font-medium leading-tight">
@@ -106,7 +106,7 @@ export function LandingPage({
       {/* 4 Core Features Section */}
       <section id="features" className="py-16 md:py-20 max-w-7xl mx-auto px-6">
         <Reveal className="max-w-2xl mb-12 space-y-3">
-          <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs font-semibold uppercase block">
+          <span className="font-label tracking-[0.2em] text-[#C62828] text-xs font-semibold uppercase block">
             How VOWS Works
           </span>
           <h2 className="font-serif text-3xl sm:text-4xl text-[#3B1620] font-medium leading-tight">
@@ -194,7 +194,7 @@ export function LandingPage({
       <section className="py-16 md:py-20 bg-[#FDF0EB] border-b border-[#ECD8C4]">
         <div className="max-w-7xl mx-auto px-6">
           <Reveal className="text-center max-w-2xl mx-auto mb-10 space-y-3">
-            <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs font-semibold uppercase block">
+            <span className="font-label tracking-[0.2em] text-[#C62828] text-xs font-semibold uppercase block">
               Platform Experiences
             </span>
             <h2 className="font-serif text-3xl sm:text-4xl text-[#3B1620] font-medium">
@@ -251,7 +251,7 @@ export function LandingPage({
                   <button
                     type="button"
                     onClick={onStartPlanning}
-                    className="py-2 px-4 rounded-xl bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] text-xs font-semibold self-start sm:self-auto whitespace-nowrap transition-colors"
+                    className="py-2 px-4 rounded-xl btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] text-xs font-semibold self-start sm:self-auto whitespace-nowrap transition-colors"
                   >
                     Sign In to Start Planning
                   </button>
@@ -312,7 +312,7 @@ export function LandingPage({
                   <button
                     type="button"
                     onClick={onExploreWorkspace}
-                    className="py-2 px-4 rounded-xl bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] text-xs font-semibold self-start sm:self-auto whitespace-nowrap transition-colors"
+                    className="py-2 px-4 rounded-xl btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] text-xs font-semibold self-start sm:self-auto whitespace-nowrap transition-colors"
                   >
                     Sign In for Admin Suite
                   </button>
@@ -363,7 +363,7 @@ export function LandingPage({
 
                 <div className="max-w-md mx-auto bg-[#FFF5E6] border border-[#ECD8C4] rounded-2xl p-6 shadow-sm space-y-4 text-center">
                   <div className="space-y-1">
-                    <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs uppercase font-semibold">
+                    <span className="font-label tracking-[0.2em] text-[#C62828] text-xs uppercase font-semibold">
                       Atithi Devo Bhava
                     </span>
                     <h5 className="font-serif text-xl font-medium text-[#3B1620]">
@@ -392,10 +392,11 @@ export function LandingPage({
       <ReviewsMarquee />
 
       {/* Final Call to Action — Rich Deep Maroon Celebration Band */}
-      <section className="py-16 md:py-20 bg-[#781B32] text-[#FFFDF9]">
-        <div className="max-w-4xl mx-auto px-6 text-center space-y-6">
+      <section className="py-20 md:py-28 bg-gradient-to-br from-[#781B32] via-[#5E1426] to-[#3B1620] text-[#FFFDF9] relative overflow-hidden">
+        <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse at 50% 0%, rgba(245,197,66,0.22), transparent 60%)' }} aria-hidden="true" />
+        <div className="relative max-w-4xl mx-auto px-6 text-center space-y-6">
           <MarigoldDivider tone="dark" />
-          <span className="font-serif tracking-[0.2em] text-[#F5C542] text-xs font-semibold uppercase block">
+          <span className="font-label tracking-[0.22em] text-[#F5C542] text-xs font-semibold uppercase block">
             Begin Your Celebration
           </span>
           <h2 className="font-serif text-3xl sm:text-4xl text-[#FFFDF9] font-medium leading-tight">

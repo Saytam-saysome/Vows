@@ -68,7 +68,7 @@ export function PastEventsShowcase() {
     <section id="past-events" className="py-16 md:py-20 max-w-7xl mx-auto px-6">
       <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
         <div className="space-y-2 max-w-2xl">
-          <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs font-semibold uppercase block">
+          <span className="font-label tracking-[0.2em] text-[#C62828] text-xs font-semibold uppercase block">
             Celebrations Orchestrated with VOWS
           </span>
           <h2 className="font-serif text-3xl sm:text-4xl text-[#3B1620] font-medium leading-tight">

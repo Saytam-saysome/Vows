@@ -104,7 +104,7 @@ export function AdminWorkspace({
           <button
             type="button"
             onClick={onBackToDashboard}
-            className="px-5 py-2.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold"
+            className="px-5 py-2.5 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold"
           >
             Return to Your Weddings
           </button>
@@ -231,7 +231,7 @@ export function AdminWorkspace({
         >
           <div className="space-y-6">
             <div className="px-2">
-              <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs uppercase font-semibold block">
+              <span className="font-label tracking-[0.2em] text-[#C62828] text-xs uppercase font-semibold block">
                 VOWS Workspace
               </span>
               <p className="font-serif text-lg text-[#3B1620] font-semibold truncate mt-0.5">

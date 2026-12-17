@@ -97,7 +97,7 @@ export function GuestPortal({
             <button
               type="button"
               onClick={onExitGuestView}
-              className="px-5 py-2.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold"
+              className="px-5 py-2.5 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold"
             >
               Return to Dashboard
             </button>
@@ -128,7 +128,7 @@ export function GuestPortal({
       {/* Top Bar */}
       <div className="bg-[#FFFDF9] border-b border-[#ECD8C4] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-serif tracking-[0.18em] text-[#C62828] font-semibold uppercase text-[11px]">
+          <span className="font-label tracking-[0.2em] text-[#C62828] font-semibold uppercase text-[11px]">
             VOWS Guest Dashboard
           </span>
           <span className="text-[#6E5056]">·</span>
@@ -186,7 +186,7 @@ export function GuestPortal({
             <FloralCornerFlourish position="top-left" className="absolute top-2.5 left-2.5 opacity-70" />
             <FloralCornerFlourish position="top-right" className="absolute top-2.5 right-2.5 opacity-70" />
 
-            <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs uppercase font-semibold block">
+            <span className="font-label tracking-[0.2em] text-[#C62828] text-xs uppercase font-semibold block">
               Cordially Invited
             </span>
             <h2 className="font-serif text-2xl text-[#3B1620] font-semibold">
@@ -279,7 +279,7 @@ export function GuestPortal({
               <button
                 type="button"
                 onClick={() => setActiveTab('rsvp')}
-                className="w-full py-2.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-2 shadow-xs"
+                className="w-full py-2.5 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-2 shadow-xs"
               >
                 <span>Submit / Edit Your Household RSVP</span>
                 <ChevronRight className="w-4 h-4 text-[#F5C542]" />
@@ -447,7 +447,7 @@ export function GuestPortal({
                 <button
                   type="button"
                   onClick={() => setRsvpEvent(selectedEventDetail)}
-                  className="w-full py-2.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors"
+                  className="w-full py-2.5 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors"
                 >
                   Submit RSVP for This Event
                 </button>
@@ -513,7 +513,7 @@ export function GuestPortal({
                       <button
                         type="button"
                         onClick={() => setRsvpEvent(evt)}
-                        className="py-1.5 px-3.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold"
+                        className="py-1.5 px-3.5 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold"
                       >
                         {rsvp ? 'Edit RSVP' : 'Submit RSVP'}
                       </button>
@@ -543,7 +543,7 @@ export function GuestPortal({
                   }`}
                 >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-serif tracking-[0.18em] text-[#C62828] text-[10px] font-semibold uppercase">
+                    <span className="font-label tracking-[0.2em] text-[#C62828] text-[10px] font-semibold uppercase">
                       {ann.priority === 'pinned' ? 'Pinned Announcement' : 'Wedding Broadcast'}
                     </span>
                     <span className="text-[10px] text-[#6E5056]">
@@ -567,7 +567,7 @@ export function GuestPortal({
         {activeTab === 'rsvp' && (
           <div className="mt-6 space-y-4 animate-in fade-in duration-150">
             <div className="p-5 bg-[#FFFDF9] rounded-3xl border border-[#ECD8C4] shadow-xs space-y-2">
-              <span className="font-serif tracking-[0.18em] text-[#C62828] text-[10px] font-semibold uppercase block">
+              <span className="font-label tracking-[0.2em] text-[#C62828] text-[10px] font-semibold uppercase block">
                 Household Attendance Roster
               </span>
               <h3 className="font-serif text-2xl font-semibold text-[#3B1620]">

@@ -168,7 +168,7 @@ export function SettingsTab({
             type="button"
             onClick={handleSave}
             disabled={isSaving}
-            className="px-5 py-2.5 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
+            className="px-5 py-2.5 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
           >
             <Save className="w-3.5 h-3.5 text-[#F5C542]" />
             <span>{isSaving ? 'Saving...' : 'Update Wedding Details'}</span>

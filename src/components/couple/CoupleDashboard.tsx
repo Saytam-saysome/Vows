@@ -71,7 +71,7 @@ export function CoupleDashboard({
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-serif tracking-[0.18em] text-[#C62828] text-xs uppercase font-semibold">
+                <span className="font-label tracking-[0.2em] text-[#C62828] text-xs uppercase font-semibold">
                   Couple &amp; Planner Hub
                 </span>
                 <span className="text-xs text-[#6E5056]">·</span>
@@ -91,7 +91,7 @@ export function CoupleDashboard({
               <button
                 type="button"
                 onClick={onCreateNewWedding}
-                className="py-2.5 px-5 rounded-xl bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] transition-all text-xs font-semibold tracking-wide flex items-center gap-2 shadow-sm whitespace-nowrap"
+                className="py-2.5 px-5 rounded-xl btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] transition-all text-xs font-semibold tracking-wide flex items-center gap-2 shadow-sm whitespace-nowrap"
               >
                 <Plus className="w-4 h-4 text-[#F5C542]" />
                 <span>Create a New Wedding</span>
@@ -342,7 +342,7 @@ export function CoupleDashboard({
                         <button
                           type="button"
                           onClick={() => onOpenWedding(wedding.id)}
-                          className="flex-1 py-2.5 px-4 rounded-xl bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5"
+                          className="flex-1 py-2.5 px-4 rounded-xl btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5"
                         >
                           <span>Open Workspace</span>
                           <ArrowRight className="w-3.5 h-3.5 text-[#F5C542]" />

@@ -98,7 +98,7 @@ export function AnalyticsTab({ wedding }: AnalyticsTabProps) {
 
         <button
           onClick={handleExportCSV}
-          className="py-2.5 px-4 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 shadow-xs self-start sm:self-auto whitespace-nowrap"
+          className="py-2.5 px-4 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 shadow-xs self-start sm:self-auto whitespace-nowrap"
         >
           <Download className="w-4 h-4 text-[#F5C542]" />
           <span>Export Master CSV for Caterers</span>

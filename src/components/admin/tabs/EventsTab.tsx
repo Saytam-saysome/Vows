@@ -124,7 +124,7 @@ export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
         <button
           type="button"
           onClick={() => setIsAddingEvent(true)}
-          className="py-2.5 px-4 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-xs self-start sm:self-auto whitespace-nowrap"
+          className="py-2.5 px-4 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-xs self-start sm:self-auto whitespace-nowrap"
         >
           <Plus className="w-4 h-4 text-[#F5C542]" />
           <span>Add Celebration</span>
@@ -255,7 +255,7 @@ export function EventsTab({ wedding, onSelectEvent }: EventsTabProps) {
               type="button"
               onClick={handleCreateEvent}
               disabled={isSubmitting}
-              className="px-5 py-2 bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold shadow-xs"
+              className="px-5 py-2 btn-glow bg-[#C62828] text-[#FFFDF9] hover:bg-[#A51D1D] disabled:opacity-60 rounded-xl text-xs font-semibold shadow-xs"
             >
               {isSubmitting ? 'Saving...' : 'Save & Create Function'}
             </button>
